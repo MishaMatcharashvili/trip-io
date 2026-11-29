@@ -120,7 +120,7 @@ describe("computeRoute", () => {
     assert.equal(h.calls.length, 1);
   });
 
-  test("a busy minute stops everyone before the provider's own limit does", async () => {
+  test("a busy minute stops everyone before the provider's own limit does, as a rate limit", async () => {
     const h = harness({
       limits: {
         userPerMinute: 99,
@@ -134,7 +134,7 @@ describe("computeRoute", () => {
     assert.ok((await computeRoute(request({ stops: a }), "u1", h.deps)).ok);
     assert.deepEqual(await computeRoute(request({ stops: b }), "u2", h.deps), {
       ok: false,
-      reason: "quota",
+      reason: "rate-limited",
     });
     assert.equal(h.calls.length, 1);
   });

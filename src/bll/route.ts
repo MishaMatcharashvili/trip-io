@@ -112,11 +112,14 @@ export async function computeRoute(
 
   const call = (async (): Promise<RouteOutcome> => {
     // Counted when a call is actually made, so a shared answer costs nothing.
+    // A busy minute passes in a minute, so it is a rate limit the traveller can
+    // retry; only the day's total is the quota that pauses routes until tomorrow.
     if (
-      (await deps.count("routes:all:m", MINUTE, now)) >
-        limits.globalPerMinute ||
-      (await deps.count("routes:all", DAY, now)) > limits.globalPerDay
+      (await deps.count("routes:all:m", MINUTE, now)) > limits.globalPerMinute
     ) {
+      return { ok: false, reason: "rate-limited" };
+    }
+    if ((await deps.count("routes:all", DAY, now)) > limits.globalPerDay) {
       return { ok: false, reason: "quota" };
     }
     return deps.provider.compute(request, now);
