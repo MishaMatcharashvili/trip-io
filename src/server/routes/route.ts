@@ -1,7 +1,7 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { computeRoute, defaultLimits } from "@/bll/route.ts";
+import { computeRoute, defaultLimits, type RouteLimits } from "@/bll/route.ts";
 import { type RouteFailure, routeRequest } from "@/domain/route/contract.ts";
 import { mapboxDirections } from "@/infra/mapbox-directions.ts";
 import { env } from "@/lib/env.ts";
@@ -34,6 +34,19 @@ const status = {
 
 const provider = mapboxDirections({ token: env.MAPBOX_DIRECTIONS_TOKEN });
 
+/**
+ * What routing may spend, from the environment. Every caller of computeRoute
+ * passes these (trip generation too): they share one set of counters, so a
+ * caller on the defaults would let the configured ceiling be passed.
+ */
+export const routeLimits: RouteLimits = {
+  userPerMinute: env.ROUTES_USER_PER_MINUTE ?? defaultLimits.userPerMinute,
+  userPerDay: env.ROUTES_USER_PER_DAY ?? defaultLimits.userPerDay,
+  globalPerMinute:
+    env.ROUTES_GLOBAL_PER_MINUTE ?? defaultLimits.globalPerMinute,
+  globalPerDay: env.ROUTES_GLOBAL_PER_DAY ?? defaultLimits.globalPerDay,
+};
+
 export const route = new Hono<SessionEnv>().use(requireSession).post(
   "/",
   bodyLimit({
@@ -48,14 +61,7 @@ export const route = new Hono<SessionEnv>().use(requireSession).post(
   async (c) => {
     const outcome = await computeRoute(c.req.valid("json"), c.get("userId"), {
       provider,
-      limits: {
-        userPerMinute:
-          env.ROUTES_USER_PER_MINUTE ?? defaultLimits.userPerMinute,
-        userPerDay: env.ROUTES_USER_PER_DAY ?? defaultLimits.userPerDay,
-        globalPerMinute:
-          env.ROUTES_GLOBAL_PER_MINUTE ?? defaultLimits.globalPerMinute,
-        globalPerDay: env.ROUTES_GLOBAL_PER_DAY ?? defaultLimits.globalPerDay,
-      },
+      limits: routeLimits,
     });
     return outcome.ok
       ? c.json(outcome, 200)

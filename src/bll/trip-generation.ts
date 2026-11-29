@@ -48,7 +48,7 @@ import { straightLineTravel } from "../domain/trip/travel.ts";
 import type { Violation } from "../domain/trip/validate.ts";
 import { composeWithOpenAI } from "../infra/openai-composer.ts";
 import { type RatingDeps, ratedInArea } from "./ratings.ts";
-import { computeRoute } from "./route.ts";
+import { computeRoute, type RouteLimits } from "./route.ts";
 import {
   type AppendFailure,
   addAllOps,
@@ -163,7 +163,11 @@ export async function loadStations(
 
 /** The road as the routing provider drives it, through the same limits as any route. */
 const routedRoad =
-  (provider: RoutesProvider, userId: string | null): StationDeps["road"] =>
+  (
+    provider: RoutesProvider,
+    userId: string | null,
+    limits: RouteLimits | undefined,
+  ): StationDeps["road"] =>
   async (from, to) => {
     const outcome = await computeRoute(
       {
@@ -173,7 +177,7 @@ const routedRoad =
         alternatives: false,
       },
       userId ?? "anonymous",
-      { provider },
+      limits ? { provider, limits } : { provider },
     );
     return outcome.ok ? (outcome.answer.routes[0]?.path ?? null) : null;
   };
@@ -246,6 +250,8 @@ export type PlanOptions = {
   compose?: Composer;
   /** Routes the long drives, to find the stations they rest at. Without one they do not rest. */
   roads?: RoutesProvider;
+  /** What those roads may spend; the server's configured limits, not the defaults. */
+  routeLimits?: RouteLimits;
   /** What travellers rate the places in each destination. Without it nothing is rated. */
   ratings?: RatingDeps;
   /** Where plans are kept between requests; the shared plan cache unless told otherwise. */
@@ -263,6 +269,7 @@ export async function planTrip(
   {
     compose = composeWithOpenAI,
     roads,
+    routeLimits,
     ratings,
     cache = planCache,
   }: PlanOptions = {},
@@ -292,7 +299,7 @@ export async function planTrip(
     ),
     roads
       ? loadStations(wanted, {
-          road: routedRoad(roads, userId),
+          road: routedRoad(roads, userId, routeLimits),
           find: stationsAlong,
         })
       : [],

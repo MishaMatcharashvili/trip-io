@@ -66,6 +66,7 @@ import { mapboxDirections } from "@/infra/mapbox-directions.ts";
 import { upstashRatings } from "@/infra/upstash.ts";
 import { env } from "@/lib/env.ts";
 import { requireSession, type SessionEnv } from "../auth.ts";
+import { routeLimits } from "./route.ts";
 
 // The trip document over HTTP. The work is done in src/bll/*; these handlers do
 // validation, status codes and nothing else.
@@ -317,7 +318,7 @@ export const trips = new Hono<SessionEnv>()
       if (requestId) {
         const outcome = await buildTripOnce(requestId, wanted, userId, {
           generate: (w, u, options) =>
-            generateTrip(w, u, { ...options, roads, ratings }),
+            generateTrip(w, u, { ...options, roads, routeLimits, ratings }),
         });
         if (outcome.kind === "existing") {
           return c.json({ id: outcome.tripId }, 200);
@@ -330,7 +331,11 @@ export const trips = new Hono<SessionEnv>()
         }
         result = outcome.kind === "built" ? outcome.trip : outcome.failure;
       } else {
-        result = await generateTrip(wanted, userId, { roads, ratings });
+        result = await generateTrip(wanted, userId, {
+          roads,
+          routeLimits,
+          ratings,
+        });
       }
 
       if (!result.ok) {

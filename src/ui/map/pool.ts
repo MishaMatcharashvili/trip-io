@@ -23,6 +23,12 @@ import { loadMapbox, type Mapbox } from "./mapbox.ts";
 // built (`setStyle`), so the theme never costs a new map. It does drop the
 // sources and layers the borrower added; the overlays put theirs back when
 // the new style has loaded.
+//
+// Every restyle is `diff: false`. Mapbox's default tries to patch the style in
+// place first: a patch that works removes the borrower's layers without
+// firing `style.load`, so the overlays would never come back, and one that
+// fails (any two styles with different sprites) fetches the style a second
+// time and warns. Rebuilding always fires `style.load`, once.
 
 export type { Scheme };
 
@@ -38,6 +44,12 @@ type Pooled = {
   url: string;
   container: HTMLDivElement;
 };
+
+/**
+ * Restyle by rebuilding, never by patching (above). Mapbox's types demand the
+ * font options too; it fills them from the map's own when they are left out.
+ */
+const REBUILD = { diff: false } as Parameters<MapboxMap["setStyle"]>[1];
 
 const idle: Pooled[] = [];
 const KEEP_IDLE = 1;
@@ -118,7 +130,7 @@ export function borrow(
       mark(reused.container, kind);
       const url = urlFor(kind, scheme);
       if (reused.url !== url) {
-        reused.map.setStyle(url);
+        reused.map.setStyle(url, REBUILD);
         reused.url = url;
       }
     }
@@ -147,7 +159,7 @@ export function applyStyle(lease: Lease, kind: MapStyleKind, scheme: Scheme) {
   const url = urlFor(kind, scheme);
   if (pooled.url === url) return;
   pooled.url = url;
-  pooled.map.setStyle(url);
+  pooled.map.setStyle(url, REBUILD);
 }
 
 /** Hand a map back. The borrower removes its own markers and layers first. */
