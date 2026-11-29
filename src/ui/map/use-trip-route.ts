@@ -22,17 +22,25 @@ const SETTLE_MS = 400;
 const REQUEST_TIMEOUT_MS = 20_000;
 
 const client = createRouteClient(async (request): Promise<ClientOutcome> => {
+  let res: Response;
   try {
-    const res = await apiClient.api.route.$post(
+    res = await apiClient.api.route.$post(
       { json: request },
       { init: { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) } },
     );
-    // The session check answers before the route handler does.
-    if ((res.status as number) === 401)
-      return { ok: false, reason: "signed-out" };
+  } catch (error) {
+    // Only a request that never got an answer is the connection's fault.
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    return { ok: false, reason: timedOut ? "timeout" : "offline" };
+  }
+  // The session check answers before the route handler does.
+  if (res.status === 401) return { ok: false, reason: "signed-out" };
+  try {
     return (await res.json()) as ClientOutcome;
   } catch {
-    return { ok: false, reason: "offline" };
+    // An answer that is not ours (a crashed function's error page): the
+    // server had a problem, the traveller's connection did not.
+    return { ok: false, reason: "upstream" };
   }
 });
 
