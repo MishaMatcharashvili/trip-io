@@ -37,6 +37,12 @@ export type Overlays = {
   setRoute(route: RouteDraw, onPickAlternative: (index: number) => void): void;
   setEvents(draw: EventDraw): void;
   setTraffic(on: boolean): void;
+  /**
+   * Draw again in the theme's colours. They are read from the design tokens
+   * when the layers are added, and Satellite and Terrain keep their style
+   * across a theme change, so nothing else would recolour the route.
+   */
+  repaint(): void;
   remove(): void;
 };
 
@@ -389,6 +395,20 @@ export function mountOverlays(map: MapboxMap): Overlays {
     map.getCanvas().style.cursor = hit(e).length ? "pointer" : "";
   };
 
+  // Takes the trip's layers and sources off the map; the state kept here stays.
+  const clear = () => {
+    try {
+      for (const id of Object.values(LAYER)) {
+        if (map.getLayer(id)) map.removeLayer(id);
+      }
+      for (const id of Object.values(SRC)) {
+        if (map.getSource(id)) map.removeSource(id);
+      }
+    } catch {
+      // The map is already gone, or mid-way through a style change.
+    }
+  };
+
   // Layers are added when the style is ready, and again after every style
   // change. Adding throws while the style is still loading; that means "wait".
   const reinstall = () => {
@@ -417,6 +437,12 @@ export function mountOverlays(map: MapboxMap): Overlays {
       traffic = on;
       drawTraffic();
     },
+    repaint() {
+      // Mid-way through a restyle there is nothing to clear, and the new
+      // style's load installs everything with the theme's colours anyway.
+      clear();
+      reinstall();
+    },
     remove() {
       removed = true;
       map.off("style.load", reinstall);
@@ -424,15 +450,10 @@ export function mountOverlays(map: MapboxMap): Overlays {
       map.off("mousemove", onMove);
       try {
         map.getCanvas().style.cursor = "";
-        for (const id of Object.values(LAYER)) {
-          if (map.getLayer(id)) map.removeLayer(id);
-        }
-        for (const id of Object.values(SRC)) {
-          if (map.getSource(id)) map.removeSource(id);
-        }
       } catch {
-        // The map is already gone, or mid-way through a style change.
+        // The map is already gone.
       }
+      clear();
     },
   };
 }

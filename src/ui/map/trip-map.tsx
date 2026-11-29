@@ -309,6 +309,16 @@ export function TripMap({
     overlays?.setTraffic(layers.traffic);
   }, [overlays, layers.traffic]);
 
+  // The overlays' colours are the theme's tokens, read when they are drawn. A
+  // street map is restyled on a theme change and redraws them anyway; Satellite
+  // and Terrain look the same in both themes and are not, so they are told.
+  const paintedIn = useRef(theme);
+  useEffect(() => {
+    if (!overlays || paintedIn.current === theme) return;
+    paintedIn.current = theme;
+    overlays.repaint();
+  }, [overlays, theme]);
+
   // Reframe when the stops themselves change (one added, moved or reordered),
   // never on a pan, a zoom or a route arriving: the camera is the reader's.
   const stopKey = stops.map((s) => `${s.id}:${s.lonLat}`).join("|");
