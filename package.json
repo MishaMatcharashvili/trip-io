@@ -38,6 +38,7 @@
     "catalogue:corridors": "node scripts/catalogue/build-corridors.ts",
     "catalogue:load": "node --env-file=.env scripts/catalogue/load.ts",
     "catalogue:tripadvisor": "node --env-file=.env scripts/catalogue/tripadvisor.ts",
+    "catalogue:listed": "node --env-file=.env scripts/catalogue/listed.ts",
     "design:mobile": "tsx scripts/design/mobile/build.ts"
   },
   "dependencies": {
