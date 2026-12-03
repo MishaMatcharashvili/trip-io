@@ -33,6 +33,7 @@ const known = (id: string, over: Partial<KnownPlace> = {}): KnownPlace => ({
   nameKa: null,
   category: "restaurant",
   phones: [],
+  address: null,
   lonLat: RUSTAVI,
   region: "რუსთავი",
   ...over,
@@ -72,6 +73,21 @@ describe("which catalogue place a listing is", () => {
       kind: "unsure",
       placeId: "h",
     });
+  });
+
+  test("another spelling at the same number and house is the same place", () => {
+    const at = {
+      phones: ["599112233"],
+      name: "Mussels",
+      address: "21 Atoni St",
+    };
+    const listing = listed({ address: "ათონელის 21, 0137" });
+    assert.equal(
+      judgeListing(listing, [known("m", at)], towns).kind,
+      "matched",
+    );
+    const hotel = known("h", { ...at, category: "hotel" });
+    assert.equal(judgeListing(listing, [hotel], towns).kind, "unsure");
   });
 
   test("the same name in another town is another place", () => {

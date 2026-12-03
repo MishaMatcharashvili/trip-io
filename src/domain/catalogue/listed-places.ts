@@ -43,6 +43,7 @@ export type KnownPlace = {
   nameKa: string | null;
   category: string;
   phones: readonly string[];
+  address: string | null;
   lonLat: LonLat;
   /** The Georgian name of the municipality or city it lies in. */
   region: string | null;
@@ -122,6 +123,16 @@ function likeness(listed: ListedPlace, known: KnownPlace): number {
   );
 }
 
+/** The house numbers in a line of address; a postcode has four digits or more. */
+const houseNumbers = (address: string | null) =>
+  new Set(address?.match(/(?<![\p{L}\p{N}+])\d{1,3}(?!\p{N})/gu) ?? []);
+
+/** Whether the two addresses give a house number in common. */
+function sameHouse(a: string | null, b: string | null): boolean {
+  const theirs = houseNumbers(b);
+  return [...houseNumbers(a)].some((n) => theirs.has(n));
+}
+
 const ranked = (listed: ListedPlace, among: readonly KnownPlace[]) =>
   among
     .map((place) => ({ place, score: likeness(listed, place) }))
@@ -140,8 +151,8 @@ export function listedPoint(
 
 /**
  * Which catalogue place a listing is. A wrong match puts one business's number
- * on another, so two things must agree: the telephone and a likeness of name,
- * or a name all but identical in the same town (or right where the address
+ * on another, so two things must agree: the telephone and either a likeness of
+ * name or the house, or a name all but identical in the same town (or right where the address
  * says). A shared number under another name, or a name two places in town
  * carry, is left for a person.
  */
@@ -157,13 +168,19 @@ export function judgeListing(
         known.filter((p) => p.phones.some((n) => phoneKey(n) === phone)),
       )
     : [];
-  if (sameNumber[0]?.score >= PHONE_NAME) {
-    return { kind: "matched", placeId: sameNumber[0].place.id, by: "phone" };
-  }
+  const kinds = categoriesFor[listed.kind];
+  // A name spelled another way, at the same number in the same house. Only
+  // between places of a kind: a hotel's number and door are its restaurant's too.
+  const agreed =
+    sameNumber.find((c) => c.score >= PHONE_NAME) ??
+    sameNumber.find(
+      (c) =>
+        kinds.has(c.place.category) &&
+        sameHouse(listed.address, c.place.address),
+    );
+  if (agreed) return { kind: "matched", placeId: agreed.place.id, by: "phone" };
 
-  const kindred = known.filter((p) =>
-    categoriesFor[listed.kind].has(p.category),
-  );
+  const kindred = known.filter((p) => kinds.has(p.category));
   const point = listedPoint(listed, towns);
   if (point) {
     const [here] = ranked(
