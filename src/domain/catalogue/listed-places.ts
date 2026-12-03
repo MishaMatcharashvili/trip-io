@@ -1,6 +1,6 @@
-import { haversineM, type LonLat } from "../geo.ts";
-import { categoryGroups } from "./categories.ts";
-import { NEAR_M, nameKey, nameSimilarity } from "./enrichment.ts";
+import { haversineM, inGeorgiaBbox, type LonLat } from "../geo.ts";
+import { type Category, categoryGroups } from "./categories.ts";
+import { FAR_M, NEAR_M, nameKey, nameSimilarity } from "./enrichment.ts";
 import { georgianScript, romanise } from "./georgian.ts";
 import { decodePlusCode, findPlusCode } from "./plus-code.ts";
 
@@ -10,7 +10,7 @@ import { decodePlusCode, findPlusCode } from "./plus-code.ts";
 // matched to the catalogue place it is, added where it can be put on the map
 // and the catalogue lacks it, and otherwise kept unplaced.
 
-export type ListedKind = "eatery" | "sight";
+export type ListedKind = "eatery" | "sight" | "lodging" | "service";
 
 /** One place as a website lists it. */
 export type ListedPlace = {
@@ -28,6 +28,10 @@ export type ListedPlace = {
   city: string | null;
   /** Its page on the site. */
   url: string;
+  /** Where the site itself pins it, when it does. */
+  lonLat?: LonLat | null;
+  /** What the site says it is, in the catalogue's terms. */
+  category?: Category | null;
 };
 
 /** A website that lists places. The adapters are in src/infra. */
@@ -64,6 +68,8 @@ export type Verdict =
 const PHONE_NAME = 0.5;
 /** Alike enough on the name alone, in the same town: all but identical. */
 const SAME_NAME = 0.95;
+/** A number shared further than this from the site's pin is another branch's. */
+const BRANCH_M = 5_000;
 
 const categoriesFor: Record<ListedKind, ReadonlySet<string>> = {
   // A hotel's restaurant is often catalogued as the hotel.
@@ -75,6 +81,8 @@ const categoriesFor: Record<ListedKind, ReadonlySet<string>> = {
     "farmers_market",
     "winery",
   ]),
+  lodging: new Set(categoryGroups.lodging),
+  service: new Set(categoryGroups.services),
 };
 
 /** A Georgian number's nine significant digits, however it was written. */
@@ -138,11 +146,12 @@ const ranked = (listed: ListedPlace, among: readonly KnownPlace[]) =>
     .map((place) => ({ place, score: likeness(listed, place) }))
     .sort((a, b) => b.score - a.score);
 
-/** Where a listing's address puts it, if the address holds a plus code. */
+/** Where a listing is: the site's own pin, or the plus code in its address. */
 export function listedPoint(
   listed: ListedPlace,
   towns: readonly Town[],
 ): LonLat | null {
+  if (listed.lonLat && inGeorgiaBbox(listed.lonLat)) return listed.lonLat;
   const code = listed.address ? findPlusCode(listed.address) : null;
   const city = listed.city;
   const town = city ? towns.find((t) => sameTown(city, t.nameKa)) : undefined;
@@ -154,18 +163,25 @@ export function listedPoint(
  * on another, so two things must agree: the telephone and either a likeness of
  * name or the house, or a name all but identical in the same town (or right where the address
  * says). A shared number under another name, or a name two places in town
- * carry, is left for a person.
+ * carry, is left for a person. A listing the site pins itself is never left
+ * off the map: it is a known place close to the pin, or a new one at it.
  */
 export function judgeListing(
   listed: ListedPlace,
   known: readonly KnownPlace[],
   towns: readonly Town[],
 ): Verdict {
+  const point = listedPoint(listed, towns);
+  const pinned = listed.lonLat ? point : null;
   const phone = listed.phone ? phoneKey(listed.phone) : null;
   const sameNumber = phone
     ? ranked(
         listed,
-        known.filter((p) => p.phones.some((n) => phoneKey(n) === phone)),
+        known.filter(
+          (p) =>
+            p.phones.some((n) => phoneKey(n) === phone) &&
+            (!pinned || haversineM(pinned, p.lonLat) <= BRANCH_M),
+        ),
       )
     : [];
   const kinds = categoriesFor[listed.kind];
@@ -181,7 +197,6 @@ export function judgeListing(
   if (agreed) return { kind: "matched", placeId: agreed.place.id, by: "phone" };
 
   const kindred = known.filter((p) => kinds.has(p.category));
-  const point = listedPoint(listed, towns);
   if (point) {
     const [here] = ranked(
       listed,
@@ -190,6 +205,17 @@ export function judgeListing(
     if (here && here.score >= 0.6) {
       return { kind: "matched", placeId: here.place.id, by: "name" };
     }
+  }
+
+  if (pinned) {
+    // A namesake further off than this is another place.
+    const [close] = ranked(
+      listed,
+      kindred.filter((p) => haversineM(pinned, p.lonLat) <= FAR_M),
+    );
+    return close && close.score >= SAME_NAME
+      ? { kind: "matched", placeId: close.place.id, by: "name" }
+      : { kind: "new", lonLat: pinned };
   }
 
   const city = listed.city;

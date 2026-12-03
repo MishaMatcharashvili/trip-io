@@ -127,6 +127,35 @@ describe("which catalogue place a listing is", () => {
   });
 });
 
+describe("a listing the site pins itself", () => {
+  const pinned = listed({ phone: null, city: null, lonLat: RUSTAVI });
+  const north = (km: number): LonLat => [RUSTAVI[0], RUSTAVI[1] + km / 111];
+
+  test("is a like-named place beside the pin", () => {
+    const beside = known("b", { name: "Kyoto Rustavi", lonLat: north(0.1) });
+    assert.equal(judgeListing(pinned, [beside], towns).kind, "matched");
+  });
+
+  test("is new at the pin when its namesake is far off", () => {
+    const far = known("f", { lonLat: north(8) });
+    assert.deepEqual(judgeListing(pinned, [far], towns), {
+      kind: "new",
+      lonLat: RUSTAVI,
+    });
+  });
+
+  test("does not take a far branch's number for itself", () => {
+    const branch = known("n", { phones: ["599112233"], lonLat: north(40) });
+    const one = listed({ lonLat: RUSTAVI });
+    assert.equal(judgeListing(one, [branch], towns).kind, "new");
+  });
+
+  test("is not placed by a pin outside Georgia", () => {
+    const abroad = listed({ phone: null, city: null, lonLat: [2.35, 48.85] });
+    assert.equal(judgeListing(abroad, [], towns).kind, "unplaced");
+  });
+});
+
 describe("names", () => {
   test("Latin to show, Georgian beside it", () => {
     assert.deepEqual(catalogueNames(listed()), {
