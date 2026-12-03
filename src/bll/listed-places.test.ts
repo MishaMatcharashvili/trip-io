@@ -85,4 +85,29 @@ describe("importing a website's places", () => {
     // The report still names the place to look at.
     assert.equal(judged[0].placeId, "p1");
   });
+
+  test("a place listed twice is added once", async () => {
+    const { deps, added, saved } = fakes();
+    const twice = ["a", "b"].map((sourceId) =>
+      listed({
+        sourceId,
+        name: "Nobody Knows",
+        phone: null,
+        lonLat: [45, 41.5],
+      }),
+    );
+    await importListed(
+      { source: "directory", read: async () => twice },
+      { write: true },
+      deps,
+    );
+    assert.deepEqual(added, ["a"]);
+    assert.deepEqual(
+      saved.map((r) => [r.match, r.placeId]),
+      [
+        ["added", "p2"],
+        ["name", "p2"],
+      ],
+    );
+  });
 });

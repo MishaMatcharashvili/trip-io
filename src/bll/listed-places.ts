@@ -52,6 +52,8 @@ export async function importListed(
     deps.settled(source.source),
   ]);
 
+  // Grows as places are added, so a site's second listing of one finds it.
+  const catalogue = [...known];
   const judged: Judged[] = [];
   const rows: ListedRow[] = [];
   for (const one of listed) {
@@ -61,7 +63,7 @@ export async function importListed(
       rows.push({ ...one, match: "manual", placeId: null });
       continue;
     }
-    const verdict = judgeListing(one, known, places);
+    const verdict = judgeListing(one, catalogue, places);
     let match: ListedRow["match"];
     let placeId: string | null = null;
     switch (verdict.kind) {
@@ -71,17 +73,25 @@ export async function importListed(
       case "unsure":
         [match, placeId] = ["unsure", verdict.placeId];
         break;
-      case "new":
+      case "new": {
         match = "added";
+        const names = catalogueNames(one);
+        // A site that says nothing of the kind lists only places to eat.
+        const category = one.category ?? "restaurant";
         if (write) {
-          placeId = await deps.add(
-            one,
-            catalogueNames(one),
-            "restaurant",
-            verdict.lonLat,
-          );
+          placeId = await deps.add(one, names, category, verdict.lonLat);
         }
+        catalogue.push({
+          ...names,
+          id: placeId ?? `${one.source}:${one.sourceId}`,
+          category,
+          phones: one.phone ? [one.phone] : [],
+          address: one.address,
+          lonLat: verdict.lonLat,
+          region: one.city,
+        });
         break;
+      }
       case "unplaced":
         match = "unplaced";
     }
