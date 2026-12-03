@@ -1,5 +1,7 @@
+import { type Listing, listingsFor } from "../dal/listed-places.ts";
 import {
   countInArea,
+  type PlaceCard,
   type PlaceHit,
   placeCards,
   regionAt,
@@ -23,8 +25,14 @@ export type CatalogueQuery = {
   near?: LonLat;
   area?: FocusAreaSlug;
   groups?: CategoryGroup[];
+  listed?: boolean;
   limit?: number;
 };
+
+/** A screenful of search results. */
+const SEARCH_MAX = 50;
+/** The listed places are few enough to put every one on the map. */
+const LISTED_MAX = 300;
 
 /** The catalogue as a traveller searches and browses it. */
 export function searchCatalogue(query: CatalogueQuery): Promise<PlaceHit[]> {
@@ -33,7 +41,8 @@ export function searchCatalogue(query: CatalogueQuery): Promise<PlaceHit[]> {
     near: query.near,
     area: query.area ? areaBySlug(query.area).match : undefined,
     groups: query.groups,
-    limit: Math.min(query.limit ?? 20, 50),
+    listed: query.listed,
+    limit: Math.min(query.limit ?? 20, query.listed ? LISTED_MAX : SEARCH_MAX),
   });
 }
 
@@ -76,4 +85,18 @@ export async function destinationAt(
   const region = await regionAt(at);
   const place = region ? destination(region) : undefined;
   return place ? { slug: place.slug, name: place.name } : null;
+}
+
+export type PlaceDetail = PlaceCard & { listings: Listing[] };
+
+/** One place as Explore opens it: what is known, and who else lists it. */
+export async function placeDetail(
+  placeId: string,
+): Promise<PlaceDetail | null> {
+  const [cards, listings] = await Promise.all([
+    placeCards([placeId]),
+    listingsFor(placeId),
+  ]);
+  const card = cards.get(placeId);
+  return card ? { ...card, listings } : null;
 }
