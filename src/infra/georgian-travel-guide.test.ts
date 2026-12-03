@@ -38,10 +38,10 @@ describe("a Georgian Travel Guide page", () => {
   });
 
   test("a hotel is a hotel, with its own number and not the site's", () => {
-    const hotel = { ...fort, "@type": "Hotel", telephone: "+995 599 20 25 59" };
+    const hotel = { ...fort, "@type": "Hotel", telephone: "+995 599 11 22 33" };
     const facts = parsePage(page(hotel, [36], trail));
     assert.equal(facts?.category, "hotel");
-    assert.equal(facts?.phone, "+995 599 20 25 59");
+    assert.equal(facts?.phone, "+995 599 11 22 33");
   });
 
   test("a village, or a page with no pin, is no place", () => {
