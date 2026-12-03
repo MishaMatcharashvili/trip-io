@@ -5,6 +5,7 @@ import { submitHoursReport } from "@/bll/hours-report";
 import {
   catalogueByArea,
   destinationAt,
+  placeDetail,
   placeLogo,
   searchCatalogue,
 } from "@/bll/places";
@@ -124,16 +125,22 @@ export const places = new Hono()
         near: lonLat.optional(),
         area: z.enum(focusAreaSlugs).optional(),
         group: z.enum(groups).optional(),
-        limit: z.coerce.number().int().min(1).max(50).optional(),
+        listed: z.literal("true").optional(),
+        limit: z.coerce.number().int().min(1).max(5_000).optional(),
       }),
     ),
     async (c) => {
-      const { group, ...query } = c.req.valid("query");
+      const { group, listed, ...query } = c.req.valid("query");
       return c.json({
         places: await searchCatalogue({
           ...query,
           groups: group ? [group] : undefined,
+          listed: listed === "true",
         }),
       });
     },
-  );
+  )
+  .get("/:id", zValidator("param", z.object({ id: z.uuid() })), async (c) => {
+    const place = await placeDetail(c.req.valid("param").id);
+    return place ? c.json({ place }) : c.json({ error: "unknown-place" }, 404);
+  });

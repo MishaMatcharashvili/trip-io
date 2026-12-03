@@ -499,6 +499,8 @@ export type PlaceSearch = {
   near?: LonLat;
   area?: AreaMatch;
   groups?: readonly CategoryGroup[];
+  /** Only places another website also lists (listed-places.ts). */
+  listed?: boolean;
   limit: number;
 };
 
@@ -532,6 +534,7 @@ export async function searchPlaces(search: PlaceSearch): Promise<PlaceHit[]> {
       ${q ? sql`AND (p.name ILIKE ${pattern} OR p.name_ka ILIKE ${pattern})` : sql``}
       ${search.area ? sql`AND ${areaPredicate(search.area)}` : sql``}
       ${categories?.length ? sql`AND p.category IN (${list(categories)})` : sql``}
+      ${search.listed ? sql`AND EXISTS (SELECT 1 FROM listed_place l WHERE l.place_id = p.id)` : sql``}
     ORDER BY CASE p.tier WHEN 'curated' THEN 0 WHEN 'verified' THEN 1 ELSE 2 END,
              ${q ? sql`(p.name ILIKE ${prefix}) DESC,` : sql``}
              ${near ? sql`ST_Distance(p.geom, ${near}),` : sql``}

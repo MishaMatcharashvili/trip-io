@@ -16,6 +16,7 @@ import { Eyebrow, Headline, Prose, Title } from "@/ui/text";
 import { ExploreAreaProvider } from "./explore-area";
 import { GROUPS, groupName } from "./explore-model";
 import { ExploreSkeleton } from "./explore-skeleton";
+import { PlaceDetail } from "./place-detail";
 import { SaveToggle } from "./save-toggle";
 
 // Explore: the catalogue searched live, on the map as it is filtered. The map
@@ -86,6 +87,9 @@ function AddToTrip({ hit, trips }: { hit: Hit; trips: TripRef[] | null }) {
   );
 }
 
+/** Rows drawn at once: the map takes thousands of pins, a list does not. */
+const ROWS_MAX = 100;
+
 function Browser({
   areas,
   total,
@@ -95,6 +99,9 @@ function Browser({
   setArea,
   group,
   setGroup,
+  listed,
+  setListed,
+  onOpen,
   hits,
   loading,
   saved,
@@ -110,6 +117,9 @@ function Browser({
   setArea: (a: string | null) => void;
   group: string | null;
   setGroup: (g: string | null) => void;
+  listed: boolean;
+  setListed: (on: boolean) => void;
+  onOpen: (id: string) => void;
   hits: Hit[];
   loading: boolean;
   saved: Set<string>;
@@ -168,6 +178,13 @@ function Browser({
         <div className="-mx-4 -my-2.5 flex gap-1.5 overflow-x-auto overflow-y-hidden px-4 py-2.5 [scrollbar-width:none]">
           <FilterChip
             size="sm"
+            selected={listed}
+            onClick={() => setListed(!listed)}
+          >
+            On local sites
+          </FilterChip>
+          <FilterChip
+            size="sm"
             selected={group === null}
             onClick={() => setGroup(null)}
           >
@@ -202,44 +219,58 @@ function Browser({
             </span>
           </div>
         ) : (
-          hits.map((hit, i) => (
-            <div key={hit.id} ref={rowRef(hit.id)}>
-              {i > 0 ? <Divider className="mx-4" /> : null}
-              <div
-                className={cx(
-                  "flex items-start gap-3 px-4 py-3.5",
-                  selected === hit.id && "bg-agent-tint",
-                )}
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <Eyebrow>
-                    {groupName[hit.group] ?? hit.group}
-                    {area === null ? null : ` · ${areaName[area]}`}
-                  </Eyebrow>
-                  <Title>{hit.name}</Title>
-                  <p className="text-mini text-ink-muted">
-                    {[hit.category.replace(/_/g, " "), hit.nameKa]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <span className="flex items-center gap-1 pt-0.5 text-micro text-ink-faint">
-                    {hit.tier === "raw" ? null : (
-                      <Icon name="check" size={11} strokeWidth={2} />
-                    )}
-                    {tierLine[hit.tier]}
-                  </span>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <SaveToggle
-                    name={hit.name}
-                    placeId={hit.id}
-                    defaultSaved={saved.has(hit.id)}
-                  />
-                  <AddToTrip hit={hit} trips={trips} />
+          <>
+            {hits.slice(0, ROWS_MAX).map((hit, i) => (
+              <div key={hit.id} ref={rowRef(hit.id)}>
+                {i > 0 ? <Divider className="mx-4" /> : null}
+                <div
+                  className={cx(
+                    "flex items-start gap-3 px-4 py-3.5",
+                    selected === hit.id && "bg-agent-tint",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Eyebrow>
+                      {groupName[hit.group] ?? hit.group}
+                      {area === null ? null : ` · ${areaName[area]}`}
+                    </Eyebrow>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(hit.id)}
+                      className="text-left hover:underline"
+                    >
+                      <Title>{hit.name}</Title>
+                    </button>
+                    <p className="text-mini text-ink-muted">
+                      {[hit.category.replace(/_/g, " "), hit.nameKa]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <span className="flex items-center gap-1 pt-0.5 text-micro text-ink-faint">
+                      {hit.tier === "raw" ? null : (
+                        <Icon name="check" size={11} strokeWidth={2} />
+                      )}
+                      {tierLine[hit.tier]}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <SaveToggle
+                      name={hit.name}
+                      placeId={hit.id}
+                      defaultSaved={saved.has(hit.id)}
+                    />
+                    <AddToTrip hit={hit} trips={trips} />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            ))}
+            {hits.length > ROWS_MAX ? (
+              <p className="px-4 py-4 text-center text-mini text-ink-faint">
+                The first {ROWS_MAX} of {hits.length.toLocaleString("en-GB")}.
+                Search or choose a region to narrow them.
+              </p>
+            ) : null}
+          </>
         )}
       </div>
     </div>
@@ -259,6 +290,8 @@ export function ExploreScreen({
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [group, setGroup] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
   const [hits, setHits] = useState<Hit[]>([]);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -295,14 +328,16 @@ export function ExploreScreen({
           q: query.trim() || undefined,
           area: (area ?? undefined) as never,
           group: (group ?? undefined) as never,
-          limit: "40",
+          listed: listed ? "true" : undefined,
+          // Every listed place goes on the map; the list shows the first.
+          limit: listed ? "5000" : "40",
         },
       });
       if (res.ok) setHits((await res.json()).places as Hit[]);
       setLoading(false);
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, area, group]);
+  }, [query, area, group, listed]);
 
   const stops: MapStop[] = hits.map((h) => ({
     id: h.id,
@@ -319,8 +354,14 @@ export function ExploreScreen({
     }),
   }));
 
-  const select = (id: string) => {
+  const open = (id: string) => {
     setSelected(id);
+    setOpened(id);
+  };
+
+  // A pin: its row comes into view, and the place opens over the map.
+  const select = (id: string) => {
+    open(id);
     rows.current
       .get(id)
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -336,6 +377,9 @@ export function ExploreScreen({
       setArea={setArea}
       group={group}
       setGroup={setGroup}
+      listed={listed}
+      setListed={setListed}
+      onOpen={open}
       hits={hits}
       loading={loading}
       saved={saved}
@@ -347,6 +391,15 @@ export function ExploreScreen({
       }}
     />
   );
+
+  const detail = opened ? (
+    <PlaceDetail
+      placeId={opened}
+      // Trips answer only a session, guests included.
+      signedIn={trips !== null}
+      onClose={() => setOpened(null)}
+    />
+  ) : null;
 
   // The cards beside the catalogue follow the region chosen in it.
   const areaChip = areas.find((a) => a.slug === area);
@@ -392,6 +445,7 @@ export function ExploreScreen({
       </div>
 
       <MapStyleSwitch className="absolute bottom-[30px] right-6 z-20 w-[260px] border border-hairline-strong bg-surface shadow-panel" />
+      {detail}
     </div>
   ) : (
     /* Mobile — the map as a header, the catalogue as the sheet. */
@@ -421,6 +475,7 @@ export function ExploreScreen({
           {asideCards}
         </div>
       </main>
+      {detail}
     </div>
   );
 }

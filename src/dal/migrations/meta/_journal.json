@@ -162,6 +162,13 @@
       "when": 1793712166168,
       "tag": "0022_tripadvisor_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796302673919,
+      "tag": "0023_listed_place",
+      "breakpoints": true
     }
   ]
 }

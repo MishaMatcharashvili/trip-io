@@ -156,6 +156,11 @@ region         id, slug, name, name_ka, kind(municipality|city), iso_region,
 place_review   id, place_id, decision(curate|reject|skip), reviewer_id,
                note, created_at           -- append-only curation log
 
+listed_place   source, source_id, name, name_alt, phone, address, city, url,
+               place_id nullable,
+               match(phone|name|added|manual|unsure|unplaced), checked_at
+               -- places other websites list, facts only (docs/listed-places.md)
+
 -- watch layer
 world_event    id, source, kind, severity, confidence, geom geography,
                valid_from, valid_to, observed_at, dedupe_key, payload jsonb
@@ -215,6 +220,7 @@ npm run catalogue:extract   Overture S3 → data/overture/<release>/*.parquet (b
 npm run catalogue:corridors OSRM → src/domain/catalogue/corridors.geo.json (checked in)
 npm run catalogue:load      regions, corridors, places → Postgres (idempotent upsert)
 npm run catalogue:tripadvisor  Tripadvisor destination lists (Apify) → tripadvisor_listing
+pnpm catalogue:listed       other websites' places (docs/listed-places.md) → listed_place
 /curate                     hand-verification queue → `curated` tier + opening_hours
 ```
 
