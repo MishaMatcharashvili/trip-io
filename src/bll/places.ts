@@ -31,8 +31,8 @@ export type CatalogueQuery = {
 
 /** A screenful of search results. */
 const SEARCH_MAX = 50;
-/** The listed places are few enough to put every one on the map. */
-const LISTED_MAX = 300;
+/** Every listed place goes on the map: a few thousand pins, clustered. */
+const LISTED_MAX = 5_000;
 
 /** The catalogue as a traveller searches and browses it. */
 export function searchCatalogue(query: CatalogueQuery): Promise<PlaceHit[]> {

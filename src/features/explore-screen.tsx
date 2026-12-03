@@ -87,6 +87,9 @@ function AddToTrip({ hit, trips }: { hit: Hit; trips: TripRef[] | null }) {
   );
 }
 
+/** Rows drawn at once: the map takes thousands of pins, a list does not. */
+const ROWS_MAX = 100;
+
 function Browser({
   areas,
   total,
@@ -216,50 +219,58 @@ function Browser({
             </span>
           </div>
         ) : (
-          hits.map((hit, i) => (
-            <div key={hit.id} ref={rowRef(hit.id)}>
-              {i > 0 ? <Divider className="mx-4" /> : null}
-              <div
-                className={cx(
-                  "flex items-start gap-3 px-4 py-3.5",
-                  selected === hit.id && "bg-agent-tint",
-                )}
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <Eyebrow>
-                    {groupName[hit.group] ?? hit.group}
-                    {area === null ? null : ` · ${areaName[area]}`}
-                  </Eyebrow>
-                  <button
-                    type="button"
-                    onClick={() => onOpen(hit.id)}
-                    className="text-left hover:underline"
-                  >
-                    <Title>{hit.name}</Title>
-                  </button>
-                  <p className="text-mini text-ink-muted">
-                    {[hit.category.replace(/_/g, " "), hit.nameKa]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                  <span className="flex items-center gap-1 pt-0.5 text-micro text-ink-faint">
-                    {hit.tier === "raw" ? null : (
-                      <Icon name="check" size={11} strokeWidth={2} />
-                    )}
-                    {tierLine[hit.tier]}
-                  </span>
-                </div>
-                <div className="flex flex-col items-end gap-2">
-                  <SaveToggle
-                    name={hit.name}
-                    placeId={hit.id}
-                    defaultSaved={saved.has(hit.id)}
-                  />
-                  <AddToTrip hit={hit} trips={trips} />
+          <>
+            {hits.slice(0, ROWS_MAX).map((hit, i) => (
+              <div key={hit.id} ref={rowRef(hit.id)}>
+                {i > 0 ? <Divider className="mx-4" /> : null}
+                <div
+                  className={cx(
+                    "flex items-start gap-3 px-4 py-3.5",
+                    selected === hit.id && "bg-agent-tint",
+                  )}
+                >
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <Eyebrow>
+                      {groupName[hit.group] ?? hit.group}
+                      {area === null ? null : ` · ${areaName[area]}`}
+                    </Eyebrow>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(hit.id)}
+                      className="text-left hover:underline"
+                    >
+                      <Title>{hit.name}</Title>
+                    </button>
+                    <p className="text-mini text-ink-muted">
+                      {[hit.category.replace(/_/g, " "), hit.nameKa]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <span className="flex items-center gap-1 pt-0.5 text-micro text-ink-faint">
+                      {hit.tier === "raw" ? null : (
+                        <Icon name="check" size={11} strokeWidth={2} />
+                      )}
+                      {tierLine[hit.tier]}
+                    </span>
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    <SaveToggle
+                      name={hit.name}
+                      placeId={hit.id}
+                      defaultSaved={saved.has(hit.id)}
+                    />
+                    <AddToTrip hit={hit} trips={trips} />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))
+            ))}
+            {hits.length > ROWS_MAX ? (
+              <p className="px-4 py-4 text-center text-mini text-ink-faint">
+                The first {ROWS_MAX} of {hits.length.toLocaleString("en-GB")}.
+                Search or choose a region to narrow them.
+              </p>
+            ) : null}
+          </>
         )}
       </div>
     </div>
@@ -318,8 +329,8 @@ export function ExploreScreen({
           area: (area ?? undefined) as never,
           group: (group ?? undefined) as never,
           listed: listed ? "true" : undefined,
-          // The listed places are few enough to put every one on the map.
-          limit: listed ? "300" : "40",
+          // Every listed place goes on the map; the list shows the first.
+          limit: listed ? "5000" : "40",
         },
       });
       if (res.ok) setHits((await res.json()).places as Hit[]);

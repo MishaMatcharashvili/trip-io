@@ -126,7 +126,7 @@ export const places = new Hono()
         area: z.enum(focusAreaSlugs).optional(),
         group: z.enum(groups).optional(),
         listed: z.literal("true").optional(),
-        limit: z.coerce.number().int().min(1).max(300).optional(),
+        limit: z.coerce.number().int().min(1).max(5_000).optional(),
       }),
     ),
     async (c) => {
