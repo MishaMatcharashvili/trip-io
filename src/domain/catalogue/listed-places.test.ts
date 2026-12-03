@@ -150,6 +150,11 @@ describe("a listing the site pins itself", () => {
     assert.equal(judgeListing(one, [branch], towns).kind, "new");
   });
 
+  test("is not added when the catalogue has no such kind", () => {
+    const shop = { ...pinned, category: null };
+    assert.deepEqual(judgeListing(shop, [], towns), { kind: "unplaced" });
+  });
+
   test("is not placed by a pin outside Georgia", () => {
     const abroad = listed({ phone: null, city: null, lonLat: [2.35, 48.85] });
     assert.equal(judgeListing(abroad, [], towns).kind, "unplaced");

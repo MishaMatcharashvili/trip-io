@@ -61,7 +61,7 @@ export type Verdict =
   | { kind: "unsure"; placeId: string }
   /** Not in the catalogue, and the address says exactly where it is. */
   | { kind: "new"; lonLat: LonLat }
-  /** Not in the catalogue, and nowhere to put it. */
+  /** Not in the catalogue, and nowhere to put it, or nothing to file it as. */
   | { kind: "unplaced" };
 
 /** Alike enough when the telephone number already agrees. */
@@ -213,9 +213,10 @@ export function judgeListing(
       listed,
       kindred.filter((p) => haversineM(pinned, p.lonLat) <= FAR_M),
     );
-    return close && close.score >= SAME_NAME
-      ? { kind: "matched", placeId: close.place.id, by: "name" }
-      : { kind: "new", lonLat: pinned };
+    if (close && close.score >= SAME_NAME) {
+      return { kind: "matched", placeId: close.place.id, by: "name" };
+    }
+    return addable(listed, pinned);
   }
 
   const city = listed.city;
@@ -231,8 +232,12 @@ export function judgeListing(
 
   const doubt = sameNumber[0] ?? named[0];
   if (doubt) return { kind: "unsure", placeId: doubt.place.id };
-  return point ? { kind: "new", lonLat: point } : { kind: "unplaced" };
+  return point ? addable(listed, point) : { kind: "unplaced" };
 }
+
+/** A place the catalogue lacks, unless it has no category to file it under. */
+const addable = (listed: ListedPlace, lonLat: LonLat): Verdict =>
+  listed.category === null ? { kind: "unplaced" } : { kind: "new", lonLat };
 
 /** The names a listing is catalogued under: Latin to show, Georgian beside it. */
 export function catalogueNames(listed: ListedPlace): {
