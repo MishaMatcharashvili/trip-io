@@ -1,3 +1,14 @@
+import { createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
+
 // Reading a public web page politely: named only as a catalogue import, one
 // request at a time with a pause between, and loud when a site says no.
 
@@ -24,6 +35,27 @@ export function politeReader(
     free = page
       .catch(() => {})
       .then(() => new Promise((done) => setTimeout(done, pauseMs)));
+    return page;
+  };
+}
+
+/**
+ * A reader that keeps every page it has read in `dir`, so a long import that
+ * stops half way starts again where it stopped. Delete the folder to read the
+ * site afresh. A failed read is not kept.
+ */
+export function cachedReader(read: ReadPage, dir: string): ReadPage {
+  mkdirSync(dir, { recursive: true });
+  return async (url) => {
+    const file = join(
+      dir,
+      `${createHash("sha1").update(url).digest("hex")}.gz`,
+    );
+    if (existsSync(file)) return gunzipSync(readFileSync(file)).toString();
+    const page = await read(url);
+    // Written whole or not at all: a run killed mid-write leaves no half page.
+    writeFileSync(`${file}.part`, gzipSync(page));
+    renameSync(`${file}.part`, file);
     return page;
   };
 }
