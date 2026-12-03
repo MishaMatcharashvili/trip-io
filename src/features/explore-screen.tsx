@@ -16,6 +16,7 @@ import { Eyebrow, Headline, Prose, Title } from "@/ui/text";
 import { ExploreAreaProvider } from "./explore-area";
 import { GROUPS, groupName } from "./explore-model";
 import { ExploreSkeleton } from "./explore-skeleton";
+import { PlaceDetail } from "./place-detail";
 import { SaveToggle } from "./save-toggle";
 
 // Explore: the catalogue searched live, on the map as it is filtered. The map
@@ -95,6 +96,9 @@ function Browser({
   setArea,
   group,
   setGroup,
+  listed,
+  setListed,
+  onOpen,
   hits,
   loading,
   saved,
@@ -110,6 +114,9 @@ function Browser({
   setArea: (a: string | null) => void;
   group: string | null;
   setGroup: (g: string | null) => void;
+  listed: boolean;
+  setListed: (on: boolean) => void;
+  onOpen: (id: string) => void;
   hits: Hit[];
   loading: boolean;
   saved: Set<string>;
@@ -168,6 +175,13 @@ function Browser({
         <div className="-mx-4 -my-2.5 flex gap-1.5 overflow-x-auto overflow-y-hidden px-4 py-2.5 [scrollbar-width:none]">
           <FilterChip
             size="sm"
+            selected={listed}
+            onClick={() => setListed(!listed)}
+          >
+            On local sites
+          </FilterChip>
+          <FilterChip
+            size="sm"
             selected={group === null}
             onClick={() => setGroup(null)}
           >
@@ -216,7 +230,13 @@ function Browser({
                     {groupName[hit.group] ?? hit.group}
                     {area === null ? null : ` · ${areaName[area]}`}
                   </Eyebrow>
-                  <Title>{hit.name}</Title>
+                  <button
+                    type="button"
+                    onClick={() => onOpen(hit.id)}
+                    className="text-left hover:underline"
+                  >
+                    <Title>{hit.name}</Title>
+                  </button>
                   <p className="text-mini text-ink-muted">
                     {[hit.category.replace(/_/g, " "), hit.nameKa]
                       .filter(Boolean)
@@ -259,6 +279,8 @@ export function ExploreScreen({
   const [query, setQuery] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [group, setGroup] = useState<string | null>(null);
+  const [listed, setListed] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
   const [hits, setHits] = useState<Hit[]>([]);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<Set<string>>(new Set());
@@ -295,14 +317,16 @@ export function ExploreScreen({
           q: query.trim() || undefined,
           area: (area ?? undefined) as never,
           group: (group ?? undefined) as never,
-          limit: "40",
+          listed: listed ? "true" : undefined,
+          // The listed places are few enough to put every one on the map.
+          limit: listed ? "300" : "40",
         },
       });
       if (res.ok) setHits((await res.json()).places as Hit[]);
       setLoading(false);
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, area, group]);
+  }, [query, area, group, listed]);
 
   const stops: MapStop[] = hits.map((h) => ({
     id: h.id,
@@ -319,8 +343,14 @@ export function ExploreScreen({
     }),
   }));
 
-  const select = (id: string) => {
+  const open = (id: string) => {
     setSelected(id);
+    setOpened(id);
+  };
+
+  // A pin: its row comes into view, and the place opens over the map.
+  const select = (id: string) => {
+    open(id);
     rows.current
       .get(id)
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -336,6 +366,9 @@ export function ExploreScreen({
       setArea={setArea}
       group={group}
       setGroup={setGroup}
+      listed={listed}
+      setListed={setListed}
+      onOpen={open}
       hits={hits}
       loading={loading}
       saved={saved}
@@ -347,6 +380,15 @@ export function ExploreScreen({
       }}
     />
   );
+
+  const detail = opened ? (
+    <PlaceDetail
+      placeId={opened}
+      // Trips answer only a session, guests included.
+      signedIn={trips !== null}
+      onClose={() => setOpened(null)}
+    />
+  ) : null;
 
   // The cards beside the catalogue follow the region chosen in it.
   const areaChip = areas.find((a) => a.slug === area);
@@ -392,6 +434,7 @@ export function ExploreScreen({
       </div>
 
       <MapStyleSwitch className="absolute bottom-[30px] right-6 z-20 w-[260px] border border-hairline-strong bg-surface shadow-panel" />
+      {detail}
     </div>
   ) : (
     /* Mobile — the map as a header, the catalogue as the sheet. */
@@ -421,6 +464,7 @@ export function ExploreScreen({
           {asideCards}
         </div>
       </main>
+      {detail}
     </div>
   );
 }
