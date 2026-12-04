@@ -49,9 +49,9 @@ export type PriorityTour = {
   price: string | null;
   phone: string | null;
   website: string | null;
-  /** Where it starts or is met, in words and on the map. */
+  /** Where it starts or is met, in words and on the map: often one pin. */
   address: string | null;
-  lonLat: LonLat | null;
+  pins: LonLat[];
   rating: number | null;
   reviewCount: number;
   stops: TourStop[];
