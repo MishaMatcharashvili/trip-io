@@ -13,9 +13,9 @@ import { politeReader, type ReadPage, textOf } from "./site-fetch.ts";
 // its descriptions, pictures or reviews. Its towns and regions, its tours and
 // its guides are not places, and are passed over.
 
-const ORIGIN = "https://georgiantravelguide.com";
-const SOURCE = "georgiantravelguide";
-const SITEMAP = `${ORIGIN}/sitemaps/sitemap_ka.xml`;
+export const ORIGIN = "https://georgiantravelguide.com";
+export const SOURCE = "georgiantravelguide";
+export const SITEMAP = `${ORIGIN}/sitemaps/sitemap_ka.xml`;
 const PLACE_URL = /^https:\/\/georgiantravelguide\.com\/ka\/([^/?#]+)$/;
 const PLACE_TYPES = new Set(["TouristAttraction", "Hotel", "Restaurant"]);
 
@@ -111,16 +111,17 @@ const kindOf = (category: Category | null): ListedKind => {
   }
 };
 
-type Node = {
+export type Node = {
   "@type"?: string;
   name?: string;
   telephone?: string;
   geo?: { latitude?: number; longitude?: number };
   address?: { streetAddress?: string };
-  itemListElement?: { position: number; name: string }[];
+  aggregateRating?: { ratingValue?: number; reviewCount?: number };
+  itemListElement?: { position: number; name: string; item?: string }[];
 };
 
-function nodes(html: string): Node[] {
+export function nodes(html: string): Node[] {
   return [
     ...html.matchAll(
       /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,
@@ -190,7 +191,7 @@ export function parsePage(html: string): PageFacts | null {
 }
 
 /** A page the sitemap names and the site no longer has is passed over. */
-async function readIfThere(read: ReadPage, url: string) {
+export async function readIfThere(read: ReadPage, url: string) {
   try {
     return await read(url);
   } catch (error) {
