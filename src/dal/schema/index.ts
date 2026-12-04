@@ -12,6 +12,7 @@ export * from "./ops.ts";
 export * from "./road.ts";
 export * from "./saved.ts";
 export * from "./source.ts";
+export * from "./tour.ts";
 export * from "./trip.ts";
 export * from "./usage.ts";
 export * from "./watch.ts";

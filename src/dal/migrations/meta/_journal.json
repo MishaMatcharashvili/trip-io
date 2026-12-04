@@ -169,6 +169,13 @@
       "when": 1796302673919,
       "tag": "0023_listed_place",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796407539306,
+      "tag": "0024_priority_tour",
+      "breakpoints": true
     }
   ]
 }
