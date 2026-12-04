@@ -39,6 +39,7 @@
     "catalogue:load": "node --env-file=.env scripts/catalogue/load.ts",
     "catalogue:tripadvisor": "node --env-file=.env scripts/catalogue/tripadvisor.ts",
     "catalogue:listed": "node --env-file=.env scripts/catalogue/listed.ts",
+    "catalogue:tours": "node --env-file=.env scripts/catalogue/tours.ts",
     "design:mobile": "tsx scripts/design/mobile/build.ts"
   },
   "dependencies": {
