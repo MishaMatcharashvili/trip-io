@@ -39,6 +39,7 @@ test("a collection stays a museum", () => {
     "Dimitri Kipiani House-Museum",
     "Erovnuli Sasakhlis Muzeumi",
     "Stalin Museum",
+    "Art Palace Tbilisi",
   ]) {
     assert.equal(refiledCategory(name, "museum"), "museum", name);
   }

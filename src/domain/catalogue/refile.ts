@@ -17,12 +17,15 @@ const BY_NAME: readonly [RegExp, Category][] = [
   ],
 ];
 
+/** Collections housed in a palace, which are museums all the same. */
+const COLLECTION = /\b(art palace|khelovnebis)\b/i;
+
 /**
  * The category a place should be filed under: a museum whose name says it is
  * a castle, a fortress, a palace or a museum-reserve is that; anything else
  * keeps its category.
  */
 export function refiledCategory(name: string, category: string): string {
-  if (category !== "museum") return category;
+  if (category !== "museum" || COLLECTION.test(name)) return category;
   return BY_NAME.find(([pattern]) => pattern.test(name))?.[1] ?? category;
 }
