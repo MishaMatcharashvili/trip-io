@@ -86,30 +86,39 @@ export function highlightCount(sketch: Sketch, place: string): number {
   return Math.max(1, Math.min(MAX_HIGHLIGHTS_PER_PLACE, cards));
 }
 
-/** A place's sights as cards, best known first, ties by name. */
+/** A place's sights as cards, best known first, ties by name, each name once. */
 export function rankHighlights(
   sights: readonly (Omit<Highlight, "score" | "interest"> & Fame)[],
   chosen: readonly Interest[],
   limit = HIGHLIGHT_POOL,
 ): Highlight[] {
-  return sights
-    .flatMap((s) => {
-      const interest = interestOf(s.category, chosen);
-      if (!interest) return [];
-      return [
-        {
-          id: s.id,
-          name: s.name,
-          category: s.category,
-          place: s.place,
-          interest,
-          ...(s.rating ? { rating: s.rating } : {}),
-          score: popularity(s),
-        },
-      ];
-    })
-    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
-    .slice(0, limit);
+  return (
+    sights
+      .flatMap((s) => {
+        const interest = interestOf(s.category, chosen);
+        if (!interest) return [];
+        return [
+          {
+            id: s.id,
+            name: s.name,
+            category: s.category,
+            place: s.place,
+            interest,
+            ...(s.rating ? { rating: s.rating } : {}),
+            score: popularity(s),
+          },
+        ];
+      })
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
+      // The catalogue holds some sights twice; a card shows each once.
+      .filter(
+        (h, i, all) =>
+          all.findIndex(
+            (o) => o.name.toLowerCase() === h.name.toLowerCase(),
+          ) === i,
+      )
+      .slice(0, limit)
+  );
 }
 
 /**

@@ -81,6 +81,7 @@ test("rankHighlights: best known first, nothing of what they did not choose", ()
         listedBy: 0,
       },
       { ...base, id: id(), name: "Narikala", category: "fort", listedBy: 3 },
+      { ...base, id: id(), name: "narikala", category: "fort", listedBy: 0 },
       {
         ...base,
         id: id(),
