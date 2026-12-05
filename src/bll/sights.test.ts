@@ -50,4 +50,20 @@ describe("sightsInPlay", () => {
     const sights = await sightsInPlay(state, "food and wine", async () => []);
     assert.deepEqual(Object.keys(sights), ["Sighnaghi"]);
   });
+
+  test("once they have said what they enjoy, only that", async () => {
+    const asked: string[][] = [];
+    const state = applyEdit(initialState("2026-10-28"), {
+      places: ["kutaisi"],
+      interests: ["heritage"],
+    });
+    const sights = await sightsInPlay(state, "", async (_match, categories) => {
+      asked.push([...categories]);
+      return rows;
+    });
+    assert.deepEqual(sights, {
+      Kutaisi: { heritage: ["Bagrati Cathedral"] },
+    });
+    assert.ok(!asked[0]?.includes("museum"));
+  });
 });

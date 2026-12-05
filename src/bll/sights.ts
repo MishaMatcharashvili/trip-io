@@ -30,9 +30,15 @@ export async function sightsInPlay(
       ...mentions(latest).map((m) => m.slug),
     ]),
   ].slice(0, PLACES_MAX);
-  const all = Object.values(sightCategories).flat();
+  // Once the traveller has said what they enjoy, only that: the planner
+  // recommends nothing the trip will not go to.
+  const chosen =
+    state.said.includes("interests") && state.constraints.interests.length
+      ? state.constraints.interests
+      : (Object.keys(sightCategories) as Interest[]);
+  const all = chosen.flatMap((i) => sightCategories[i]);
   const interestOf = (category: string) =>
-    (Object.keys(sightCategories) as Interest[]).find((i) =>
+    chosen.find((i) =>
       (sightCategories[i] as readonly string[]).includes(category),
     );
 
