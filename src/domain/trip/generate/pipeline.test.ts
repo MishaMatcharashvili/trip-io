@@ -294,7 +294,7 @@ describe("generate", () => {
       assert.ok(cache.calls.includes("put"));
     });
 
-    test("two museums in a day nobody asked for go back to the model", async () => {
+    test("two museums in a day, for a traveller who chose nothing, go back to the model", async () => {
       // Sorts after every fixture, so the other refs stay what they were.
       const gallery: Candidate = {
         ...(candidates.get(P.museum) as Candidate),
@@ -319,7 +319,7 @@ describe("generate", () => {
       const { compose, seen } = scripted(heavy, fullPlan());
       const cache = memoryCache();
       const result = await generate(
-        { ...constraints, interests: ["food", "nature"] },
+        { ...constraints, interests: [] },
         { ...deps(compose, cache), candidates: pool },
       );
       assert.ok(result.ok);
@@ -1080,5 +1080,74 @@ describe("a trip from the traveller's home", () => {
     });
     assert.equal(endpointOf(fromHome, "tbilisi")?.name, "Tbilisi");
     assert.equal(endpointOf(constraints, "kazbegi")?.name, "Kazbegi");
+  });
+});
+
+describe("what the traveller enjoys", () => {
+  // The fixtures as the catalogue files them, so the interests can tell them apart.
+  const filed: Record<string, string> = {
+    [P.friendship]: "monument",
+    [P.gergeti]: "christian_place_of_worship",
+    [P.museum]: "museum",
+    [P.noHours]: "art_gallery",
+    [P.zetaCamp]: "restaurant",
+    [P.cafe5047]: "cafe",
+    [P.roomsGudauri]: "hotel",
+    [P.roomsKazbegi]: "hotel",
+    [P.tbilisiHotel]: "hotel",
+  };
+  const pool = curated.map((p) => ({
+    ...p,
+    category: filed[p.id] ?? p.category,
+  }));
+  const heritage: Constraints = { ...constraints, interests: ["heritage"] };
+
+  test("a museum is never put in front of a traveller who chose heritage", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(heritage, { ...deps(compose), candidates: pool });
+    const names = offered?.candidates.map((c) => c.name) ?? [];
+    assert.ok(names.includes("Gergeti Trinity Church"));
+    assert.ok(
+      names.includes("Cafe 5047m"),
+      "a meal is had whatever they chose",
+    );
+    assert.ok(!names.includes("Kazbegi museum"));
+  });
+
+  test("unless they asked for it by name", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(
+      {
+        ...heritage,
+        mustSee: [{ id: P.museum, name: "Kazbegi museum", place: "kazbegi" }],
+      },
+      { ...deps(compose), candidates: pool },
+    );
+    const museum = offered?.candidates.find((c) => c.name === "Kazbegi museum");
+    assert.equal(museum?.mustSee, true);
+  });
+
+  test("a plan that visits one anyway is rejected", async () => {
+    // Cached before the traveller's interests were the rule.
+    const { plan } = resolveRefs(fullPlan(), candidateRefs(curated).toId);
+    const { compose } = scripted(new Error("down"), new Error("down"));
+    const result = await generate(heritage, {
+      ...deps(compose, memoryCache(plan)),
+      candidates: pool,
+    });
+    assert.equal(result.attempts[0]?.source, "cache");
+    assert.equal(result.attempts[0]?.ok, false);
+    assert.match(
+      result.attempts[0]?.problems.join("\n") ?? "",
+      /"Kazbegi museum" is a museum, and the traveller chose only heritage/,
+    );
   });
 });

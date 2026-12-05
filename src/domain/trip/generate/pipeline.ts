@@ -8,7 +8,7 @@ import {
   type Violation,
   validateDoc,
 } from "../validate.ts";
-import { misplaced, museumHeavy, offInterest } from "./balance.ts";
+import { misplaced, museumHeavy } from "./balance.ts";
 import { cacheKey } from "./cache-key.ts";
 import {
   type Constraints,
@@ -17,6 +17,12 @@ import {
 } from "./constraints.ts";
 import { fallbackPlan } from "./fallback.ts";
 import { idleGaps } from "./idle.ts";
+import {
+  bareAreas,
+  MEAL_CATEGORIES,
+  offInterestVisits,
+  withinInterests,
+} from "./interests.ts";
 import {
   type Candidate,
   type Plan,
@@ -279,6 +285,16 @@ export async function generate(
     return { ok: false, reason: "insufficient-coverage", attempts, uncovered };
   }
 
+  const sights = sightsOnRoute(c);
+  const required = new Set(sights.map((s) => s.id));
+  // What the traveller enjoys decides what there is to see: nothing else is
+  // ever put in front of the model or the fallback (interests.ts).
+  const candidates = withinInterests(deps.candidates, c, required);
+  /** Places on the route with nothing of what they enjoy: their days are meals and a walk. */
+  const bare = bareAreas(candidates, c.places);
+  // Every place is known to the scheduler and the validator, so a plan that
+  // goes outside the interests anyway (one cached before they were the rule)
+  // is told why it is wrong, not that the place does not exist.
   const places = new Map(deps.candidates.map((p) => [p.id, p]));
   const stations = deps.stations ?? [];
   /** What the validator may find on a day: the stations a drive rests at too. */
@@ -287,8 +303,36 @@ export async function generate(
     ...stations.map((s) => [s.id, s] as const),
   ]);
   const header = tripHeader(c);
-  const sights = sightsOnRoute(c);
-  const required = new Set(sights.map((s) => s.id));
+
+  /** A plan's day, by its date. */
+  const planDay = (plan: Plan, date: string) =>
+    plan.days.find((d) => addDays(c.startDate, d.day - 1) === date);
+  /** The places on the route a day of the plan is spent in. */
+  const areasOf = (day: Plan["days"][number] | undefined) =>
+    new Set(
+      [day?.stayId, ...(day?.stops.map((s) => s.placeId) ?? [])].flatMap(
+        (id) => (id ? (places.get(id)?.areas ?? []) : []),
+      ),
+    );
+  /**
+   * Somewhere of what the traveller enjoys, near a day, that the plan does not
+   * go to: without one, a gap in that day is the traveller's own time, not a
+   * hole to fill with something they did not choose.
+   */
+  const spareFor = (plan: Plan, date: string) => {
+    const used = new Set(
+      plan.days.flatMap((d) => d.stops.map((s) => s.placeId)),
+    );
+    const areas = areasOf(planDay(plan, date));
+    return candidates.some(
+      (p) =>
+        !used.has(p.id) &&
+        p.group !== "lodging" &&
+        p.group !== "transport" &&
+        !MEAL_CATEGORIES.has(p.category) &&
+        p.areas.some((a) => areas.has(a)),
+    );
+  };
 
   /**
    * Schedule and validate. Problems are what a retry or the fallback acts on.
@@ -337,6 +381,12 @@ export async function generate(
       addDays(c.startDate, i),
     )
       .filter((d) => !busyDays.has(d))
+      // A day in a place with nothing of what they enjoy has nothing to see,
+      // and is not broken for it.
+      .filter((d) => {
+        const areas = areasOf(planDay(plan, d));
+        return areas.size === 0 || [...areas].some((a) => !bare.has(a));
+      })
       .map((d) => `${d}: nothing to see that day`);
 
     const offending = new Set([
@@ -350,20 +400,20 @@ export async function generate(
     return {
       doc,
       warnings: violations.filter((v) => v.severity === "warning"),
-      // Soft: a day the catalogue cannot fill, or can fill only with museums
-      // and stages, is still a day. Asked about once, of the model; never a
+      // Soft: a day the catalogue cannot fill with what the traveller enjoys
+      // is still a day. Asked about once, of the model; never a
       // reason to throw the plan away.
       idle: [
-        ...idleGaps(doc, c.dayEnds),
+        ...idleGaps(doc, c.dayEnds).filter((g) => spareFor(plan, g.day)),
         ...museumHeavy(plan, places, c),
         ...misplaced(plan, places, c),
-        ...offInterest(plan, places, c),
       ].map((g) => g.message),
       problems: [
         ...problems.map((p) => `${p.day}: ${p.message}`),
         ...errors.map((v) => `${v.day}: ${v.message}`),
         ...empty,
         ...routeProblems(plan, c.places, places),
+        ...offInterestVisits(plan, places, c, required),
         ...mustSeeProblems(
           plan,
           sights.filter((s) => !excused.has(s.id)),
@@ -408,7 +458,7 @@ export async function generate(
   }
 
   // 2. The model, then one retry with its rejection as feedback.
-  const { sorted, toId } = candidateRefs(deps.candidates);
+  const { sorted, toId } = candidateRefs(candidates);
   const centre: LonLat = sorted.length
     ? [
         sorted.reduce((s, p) => s + p.lonLat[0], 0) / sorted.length,
@@ -522,7 +572,7 @@ export async function generate(
   const exclude = new Set<string>();
   for (let round = 0; round < MAX_FALLBACK_ROUNDS; round++) {
     const { value, ms } = await timed(() => {
-      const plan = fallbackPlan(c, deps.candidates, exclude, stations);
+      const plan = fallbackPlan(c, candidates, exclude, stations);
       return { plan, result: evaluate(plan, exclude) };
     });
     const { plan, result } = value;
