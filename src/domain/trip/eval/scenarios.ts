@@ -36,7 +36,9 @@ export type Expectation =
   /** No sight visited on two days: a thin catalogue shows as the same fortress every morning. */
   | { kind: "noRepeats" }
   /** The last day's last drive arrives by this time ("12:00"). */
-  | { kind: "homeBy"; time: string };
+  | { kind: "homeBy"; time: string }
+  /** No visit to a place of these categories: a museum for a traveller who did not choose one. */
+  | { kind: "noVisitsTo"; categories: string[] };
 
 export type Scenario = {
   id: string;
@@ -161,6 +163,23 @@ export const scenarios: Scenario[] = [
       { kind: "built" },
       { kind: "calendarDays", equals: 5 },
       { kind: "maxIdle" },
+      { kind: "noRepeats" },
+    ],
+  },
+  {
+    id: "tbilisi-heritage-only",
+    title: "Three days in Tbilisi, heritage only",
+    origin:
+      "The owner, 2026-12-05: choosing heritage alone still put a museum on nearly every day",
+    today: "2026-12-05",
+    says: [
+      "3 days in Tbilisi from 12 December, just the two of us, old churches, fortresses and the old town. No museums",
+      "Moderate pace",
+    ],
+    expect: [
+      { kind: "interests", includes: ["heritage"] },
+      { kind: "built" },
+      { kind: "noVisitsTo", categories: ["museum", "art_gallery"] },
       { kind: "noRepeats" },
     ],
   },

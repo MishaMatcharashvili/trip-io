@@ -111,6 +111,16 @@ describe("score", () => {
     assert.equal(places.got, "places guria");
   });
 
+  test("names a visit of a kind the traveller did not choose", () => {
+    const [parks, museums] = judge([
+      { kind: "noVisitsTo", categories: ["park"] },
+      { kind: "noVisitsTo", categories: ["museum", "art_gallery"] },
+    ]);
+    assert.equal(parks.pass, false);
+    assert.equal(parks.got, "Shekvetili Dendrological Park (park, 2026-11-13)");
+    assert.equal(museums.pass, true);
+  });
+
   test("names the stops too far from home, and the hotel", () => {
     const [near, lodging] = judge([
       { kind: "near", name: "Amaghleba", at: HOME, withinKm: 30 },

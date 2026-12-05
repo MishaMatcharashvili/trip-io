@@ -315,6 +315,24 @@ function check(e: Expectation, trace: Trace): Omit<CheckResult, "kind"> {
           got: repeated.length ? list(repeated) : "each sight once",
         };
       }, "no sight on two days");
+    case "noVisitsTo":
+      return needsPlan(
+        (d) => {
+          const off = Object.values(d.nodes)
+            .filter((n) => n.kind === "visit" && !n.meta.rest && n.placeId)
+            .flatMap((n) => {
+              const at = trace.places[n.placeId as string];
+              return at && e.categories.includes(at.category)
+                ? [`${n.meta.title} (${at.category}, ${dayKey(n.startsAt)})`]
+                : [];
+            });
+          return {
+            pass: off.length === 0,
+            got: off.length ? list(off) : "none",
+          };
+        },
+        `no visit to a ${e.categories.join(" or ")}`,
+      );
     case "homeBy":
       return needsPlan((d) => {
         const lastNode = sortedNodes(d.nodes).at(-1)?.node;
