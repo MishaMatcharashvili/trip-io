@@ -11,8 +11,17 @@ export type Interest = (typeof interests)[number];
 
 export const NOTES_MAX_CHARS = 500;
 
-/** Sights a traveller may insist on: a few they came for, not an itinerary. */
-export const MAX_MUST_SEE = 8;
+/** Sights a traveller may name for themselves: a few they came for, not an itinerary. */
+export const MAX_NAMED_SIGHTS = 8;
+
+/**
+ * Sights a trip may insist on: those named, and those kept from the cards on
+ * /new, a few for each place on the route.
+ */
+export const MAX_MUST_SEE = 32;
+
+/** Sights the traveller turned down on the cards on /new; the plan never goes to them. */
+export const MAX_AVOID = 64;
 
 /**
  * A catalogue place the trip must visit, with what the screen and the
@@ -95,6 +104,8 @@ export const constraints = z.object({
   home: home.nullable().default(null),
   /** Sights the plan must include, each on a day spent in its destination. */
   mustSee: z.array(mustSee).max(MAX_MUST_SEE).default([]),
+  /** Catalogue places the traveller turned down: never planned, however well they fit. */
+  avoid: z.array(z.uuid()).max(MAX_AVOID).default([]),
   /**
    * The traveller's wishes the fields above cannot hold ("vegetarian", "no
    * long drives"), in their own words, for the composer.
@@ -119,15 +130,15 @@ export const routeOf = (
 /**
  * The trip with a sight pinned: its destination joins the route when the
  * route does not pass through it yet, and a sight pinned twice is pinned once.
- * Past MAX_MUST_SEE, or when the route has no room for another place, the
- * trip is returned as it was.
+ * Past MAX_NAMED_SIGHTS, or when the route has no room for another place,
+ * the trip is returned as it was.
  */
 export function pinSight<C extends Pick<Constraints, "places" | "mustSee">>(
   c: C,
   sight: MustSee,
 ): C {
   if (c.mustSee.some((s) => s.id === sight.id)) return c;
-  if (c.mustSee.length >= MAX_MUST_SEE) return c;
+  if (c.mustSee.length >= MAX_NAMED_SIGHTS) return c;
   // A sight in the place the trip only starts or finishes in still needs a
   // day there: the start and the finish are drives, not days.
   const places = c.places.includes(sight.place)

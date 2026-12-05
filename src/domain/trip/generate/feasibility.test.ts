@@ -25,6 +25,7 @@ const trip = (over: Partial<Constraints> = {}): Constraints => ({
   freeNights: 0,
   home: null,
   mustSee: [],
+  avoid: [],
   notes: "",
   ...over,
 });

@@ -41,6 +41,7 @@ const constraints: Constraints = {
   freeNights: 0,
   home: null,
   mustSee: [],
+  avoid: [],
   notes: "",
 };
 
@@ -1149,5 +1150,20 @@ describe("what the traveller enjoys", () => {
       result.attempts[0]?.problems.join("\n") ?? "",
       /"Kazbegi museum" is a museum, and the traveller chose only heritage/,
     );
+  });
+
+  test("a place turned down on the cards is never offered", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(
+      { ...heritage, avoid: [P.gergeti] },
+      { ...deps(compose), candidates: pool },
+    );
+    const names = offered?.candidates.map((c) => c.name) ?? [];
+    assert.ok(!names.includes("Gergeti Trinity Church"));
+    assert.ok(names.includes("Friendship Monument viewpoint"));
   });
 });

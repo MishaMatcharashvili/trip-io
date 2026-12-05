@@ -289,7 +289,13 @@ export async function generate(
   const required = new Set(sights.map((s) => s.id));
   // What the traveller enjoys decides what there is to see: nothing else is
   // ever put in front of the model or the fallback (interests.ts).
-  const candidates = withinInterests(deps.candidates, c, required);
+  // Nor anywhere they turned down on the cards, unless they also named it.
+  const avoided = new Set(c.avoid);
+  const candidates = withinInterests(
+    deps.candidates.filter((p) => required.has(p.id) || !avoided.has(p.id)),
+    c,
+    required,
+  );
   /** Places on the route with nothing of what they enjoy: their days are meals and a walk. */
   const bare = bareAreas(candidates, c.places);
   // Every place is known to the scheduler and the validator, so a plan that

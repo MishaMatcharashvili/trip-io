@@ -4,7 +4,7 @@ import { cacheKey } from "./cache-key.ts";
 import {
   type Constraints,
   constraints,
-  MAX_MUST_SEE,
+  MAX_NAMED_SIGHTS,
   pinSight,
   routeOf,
   routeWithHome,
@@ -27,6 +27,7 @@ const base: Constraints = {
   freeNights: 0,
   home: null,
   mustSee: [],
+  avoid: [],
   notes: "",
 };
 
@@ -119,7 +120,7 @@ describe("pinSight", () => {
     });
     const full = {
       ...base,
-      mustSee: Array.from({ length: MAX_MUST_SEE }, (_, i) => sight(i)),
+      mustSee: Array.from({ length: MAX_NAMED_SIGHTS }, (_, i) => sight(i)),
     };
     assert.equal(pinSight(full, sight(99)), full);
     const longRoute = {

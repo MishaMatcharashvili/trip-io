@@ -80,6 +80,7 @@ const result = await generateTrip(
     freeNights: 0,
     home: null,
     mustSee: [],
+    avoid: [],
     notes: "",
   },
   owner.id,
