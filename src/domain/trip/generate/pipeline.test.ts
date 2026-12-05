@@ -41,12 +41,23 @@ const constraints: Constraints = {
   freeNights: 0,
   home: null,
   mustSee: [],
+  avoid: [],
   notes: "",
 };
 
 // The model only ever sees curated places; the fixtures' verified and raw
 // places are for validator tests.
-const curated = [...candidates.values()].filter((c) => c.tier === "curated");
+// A second viewpoint beside the monument, for a second day's morning: a plan
+// visits each place once. Sorts after every fixture, so their refs stay.
+const LOOKOUT = "e0000000-0000-4000-8000-000000000001";
+const curated = [
+  ...[...candidates.values()].filter((c) => c.tier === "curated"),
+  {
+    ...(candidates.get(P.friendship) as Candidate),
+    id: LOOKOUT,
+    name: "Kazbegi lookout",
+  },
+];
 const { toRef } = candidateRefs(curated);
 const ref = (placeId: string) => toRef.get(placeId) ?? "p999";
 
@@ -105,7 +116,7 @@ const goodPlan = (): RefPlan => ({
 const fullPlan = (morningMin = 90): RefPlan => {
   const plan = goodPlan();
   plan.days[1].stops.unshift({
-    ref: ref(P.friendship),
+    ref: ref(LOOKOUT),
     slot: "morning",
     kind: "visit",
     durationMin: morningMin,
@@ -294,7 +305,7 @@ describe("generate", () => {
       assert.ok(cache.calls.includes("put"));
     });
 
-    test("two museums in a day nobody asked for go back to the model", async () => {
+    test("two museums in a day, for a traveller who chose nothing, go back to the model", async () => {
       // Sorts after every fixture, so the other refs stay what they were.
       const gallery: Candidate = {
         ...(candidates.get(P.museum) as Candidate),
@@ -319,7 +330,7 @@ describe("generate", () => {
       const { compose, seen } = scripted(heavy, fullPlan());
       const cache = memoryCache();
       const result = await generate(
-        { ...constraints, interests: ["food", "nature"] },
+        { ...constraints, interests: [] },
         { ...deps(compose, cache), candidates: pool },
       );
       assert.ok(result.ok);
@@ -622,6 +633,8 @@ describe("the drive to Kutaisi", () => {
     at(3, "lodging", [42.7, 42.27]),
     at(4, "heritage", [42.704, 42.27]),
     at(5, "food", [42.702, 42.27]),
+    // A second sight, for a second day.
+    at(6, "heritage", [42.706, 42.27]),
   ];
   // Gori's Wissol, two hours out of Tbilisi.
   const wissol: Candidate = {
@@ -697,7 +710,7 @@ describe("the drive to Kutaisi", () => {
           theme: "Kutaisi",
           stayRef: r(3),
           stops: [
-            { ref: r(4), slot: "morning", kind: "visit", durationMin: 60 },
+            { ref: r(6), slot: "morning", kind: "visit", durationMin: 60 },
             { ref: r(5), slot: "midday", kind: "meal", durationMin: 60 },
           ],
         },
@@ -1080,5 +1093,108 @@ describe("a trip from the traveller's home", () => {
     });
     assert.equal(endpointOf(fromHome, "tbilisi")?.name, "Tbilisi");
     assert.equal(endpointOf(constraints, "kazbegi")?.name, "Kazbegi");
+  });
+});
+
+describe("what the traveller enjoys", () => {
+  // The fixtures as the catalogue files them, so the interests can tell them apart.
+  const filed: Record<string, string> = {
+    [P.friendship]: "monument",
+    [P.gergeti]: "christian_place_of_worship",
+    [P.museum]: "museum",
+    [P.noHours]: "art_gallery",
+    [P.zetaCamp]: "restaurant",
+    [P.cafe5047]: "cafe",
+    [P.roomsGudauri]: "hotel",
+    [P.roomsKazbegi]: "hotel",
+    [P.tbilisiHotel]: "hotel",
+  };
+  const pool = curated.map((p) => ({
+    ...p,
+    category: filed[p.id] ?? p.category,
+  }));
+  const heritage: Constraints = { ...constraints, interests: ["heritage"] };
+
+  test("a museum is never put in front of a traveller who chose heritage", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(heritage, { ...deps(compose), candidates: pool });
+    const names = offered?.candidates.map((c) => c.name) ?? [];
+    assert.ok(names.includes("Gergeti Trinity Church"));
+    assert.ok(
+      names.includes("Cafe 5047m"),
+      "a meal is had whatever they chose",
+    );
+    assert.ok(!names.includes("Kazbegi museum"));
+  });
+
+  test("unless they asked for it by name", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(
+      {
+        ...heritage,
+        mustSee: [{ id: P.museum, name: "Kazbegi museum", place: "kazbegi" }],
+      },
+      { ...deps(compose), candidates: pool },
+    );
+    const museum = offered?.candidates.find((c) => c.name === "Kazbegi museum");
+    assert.equal(museum?.mustSee, true);
+  });
+
+  test("a plan that visits one anyway is rejected", async () => {
+    // Cached before the traveller's interests were the rule.
+    const { plan } = resolveRefs(fullPlan(), candidateRefs(curated).toId);
+    const { compose } = scripted(new Error("down"), new Error("down"));
+    const result = await generate(heritage, {
+      ...deps(compose, memoryCache(plan)),
+      candidates: pool,
+    });
+    assert.equal(result.attempts[0]?.source, "cache");
+    assert.equal(result.attempts[0]?.ok, false);
+    assert.match(
+      result.attempts[0]?.problems.join("\n") ?? "",
+      /"Kazbegi museum" is a museum, and the traveller chose only heritage/,
+    );
+  });
+
+  test("a place turned down on the cards is never offered", async () => {
+    let offered: ComposeInput | undefined;
+    const compose: Composer = async (input) => {
+      offered ??= input;
+      throw new Error("the candidates were all this test wanted");
+    };
+    await generate(
+      { ...heritage, avoid: [P.gergeti] },
+      { ...deps(compose), candidates: pool },
+    );
+    const names = offered?.candidates.map((c) => c.name) ?? [];
+    assert.ok(!names.includes("Gergeti Trinity Church"));
+    assert.ok(names.includes("Friendship Monument viewpoint"));
+  });
+
+  test("a retry that fills a gap by going back to a church loses to the gaps", async () => {
+    // Day 2 goes back to the monument day 1 saw: valid by every other rule.
+    const again = goodPlan();
+    again.days[1].stops.unshift({
+      ref: ref(P.friendship),
+      slot: "morning",
+      kind: "visit",
+      durationMin: 90,
+    });
+    const { compose } = scripted(goodPlan(), again);
+    const result = await generate(constraints, deps(compose));
+    assert.ok(result.ok);
+    assert.equal(result.source, "model");
+    assert.match(
+      result.attempts[1]?.problems.join("\n") ?? "",
+      /"Friendship Monument viewpoint" was already visited on/,
+    );
   });
 });

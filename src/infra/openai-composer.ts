@@ -59,16 +59,16 @@ Rules:
   relaxed day, 90 minutes on a moderate one and an hour on a packed one. A full day has, besides
   its two meals, 2-3 visits when relaxed, 3-4 when moderate and 5-6 when packed, spread over the
   morning and the afternoon: two in the afternoon, not one with dinner hours after it. Fewer only
-  on a day cut short by a drive.
-- When a place has few sights among the candidates, a winery, market, garden, park or viewpoint
-  is a visit too (kind "visit", 45-90 min). Use those before leaving an afternoon empty. Never
-  repeat a place on one day, and never invent one.
-- Choose visits by the traveller's interests. "heritage" is churches, monasteries, fortresses
-  and old streets; "nature" is parks, viewpoints, lakes and walks; "culture" is museums,
-  galleries and theatre; "food" is wineries, markets and places to eat. A museum or gallery
-  (group "culture") is for a traveller who chose "culture": otherwise at most one in a day, and
-  only when nothing else fits. With no interests given, mix views and walks, churches and old
-  streets, a market or a winery, not museums.
+  on a day cut short by a drive, or in a place with few sights of what the traveller enjoys.
+- What the traveller enjoys decides every visit. The candidates are already only of their
+  interests (and the sights they named): "heritage" is churches, monasteries, fortresses and
+  old streets; "nature" is parks, viewpoints, lakes and walks; "culture" is museums, galleries
+  and theatre; "food" is wineries, markets and places to eat. Never reach outside them to fill a
+  day: when a place has few, plan fewer visits and leave the time free. A smaller sight of what
+  they enjoy (a garden, a viewpoint, a small church, a winery for "food") is a visit too (45-90
+  min) before an afternoon is left empty. Never visit a place twice in the trip, and never invent one.
+  With no interests given, mix views and walks, churches and old streets, a market or a winery,
+  not museums.
 - Visit what the place is known for first: its cathedral, monastery, fortress, old town, park
   or nature reserve, before a small business. A short day, cut down by drives, is spent on the
   one or two sights a traveller would come for, not on whatever is nearest.

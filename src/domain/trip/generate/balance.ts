@@ -2,16 +2,17 @@ import type { Interest } from "./constraints.ts";
 import type { Candidate, Plan } from "./plan.ts";
 import { addDays } from "./schedule.ts";
 
-// Days that lean on museums when nobody asked for them. A museum is always
-// open, always indoors and always in the catalogue, so a model filling a day
-// reaches for one, then another: the traveller who said "food and hiking"
-// gets two galleries in Tbilisi. Like idle.ts, this is feedback for the
+// Days that lean on museums when nobody said what they enjoy. A museum is
+// always open, always indoors and always in the catalogue, so a model filling
+// a day reaches for one, then another. A traveller who chose what they enjoy
+// is never offered one they did not choose (interests.ts), so this only ever
+// speaks for one who chose nothing. Like idle.ts, this is feedback for the
 // composer, not a validator rule: a town with nothing else is still a day.
 
 /** What a traveller who chose "culture" came for, and nobody else needs twice a day. */
 const MUSEUMS = new Set(["museum", "art_gallery"]);
 
-/** Museums and galleries a day may have when "culture" is not among the interests. */
+/** Museums and galleries a day may have when the traveller chose nothing. */
 export const MAX_MUSEUMS_A_DAY = 1;
 
 export type Imbalance = {
@@ -104,47 +105,33 @@ export function misplaced(
 }
 
 /**
- * Days that do not lean on what the traveller came for: of a day's visits,
- * fewer than half are of the interests they chose. Only when the day's places
- * hold more of those that the plan has not used, so the composer is never
- * asked for what is not there. A must-see counts as wanted, whatever it is.
+ * Sights visited on more than one day. A place with few sights of what the
+ * traveller enjoys tempts a model to send them back to the same synagogue the
+ * next afternoon; once is a visit, twice is a gap filled. Unlike the rest,
+ * a problem and not feedback (pipeline.ts): free time is better than that.
  */
-export function offInterest(
+export function repeated(
   plan: Plan,
   places: ReadonlyMap<string, Candidate>,
-  c: {
-    interests: readonly Interest[];
-    startDate: string;
-    mustSee: readonly { id: string }[];
-  },
+  c: { startDate: string },
 ): Imbalance[] {
-  if (c.interests.length === 0) return [];
-  const wanted = (p: Candidate) =>
-    (c.interests as readonly string[]).includes(p.group) ||
-    c.mustSee.some((s) => s.id === p.id);
-  const used = new Set(plan.days.flatMap((d) => d.stops.map((s) => s.placeId)));
-  return plan.days.flatMap((d) => {
-    const visits = d.stops
-      .filter((s) => s.kind === "visit")
-      .map((s) => places.get(s.placeId))
-      .filter((p): p is Candidate => !!p);
-    if (visits.length < 2) return [];
-    const liked = visits.filter(wanted).length;
-    if (liked * 2 >= visits.length) return [];
-    const areas = new Set(visits.flatMap((v) => v.areas));
-    const spare = [...places.values()].filter(
-      (p) => wanted(p) && !used.has(p.id) && p.areas.some((a) => areas.has(a)),
-    );
-    if (spare.length === 0) return [];
-    const day = addDays(c.startDate, d.day - 1);
-    return [
-      {
-        day,
-        message: `${day}: only ${liked} of ${visits.length} visits are ${c.interests.join(" or ")}, which is what the traveller chose. Swap the others for candidates such as ${spare
-          .slice(0, 3)
-          .map((p) => `"${p.name}"`)
-          .join(", ")}`,
-      },
-    ];
-  });
+  const firstDay = new Map<string, number>();
+  return plan.days.flatMap((d) =>
+    d.stops.flatMap((s) => {
+      if (s.kind !== "visit") return [];
+      const first = firstDay.get(s.placeId);
+      if (first === undefined) {
+        firstDay.set(s.placeId, d.day);
+        return [];
+      }
+      if (first === d.day) return [];
+      const day = addDays(c.startDate, d.day - 1);
+      return [
+        {
+          day,
+          message: `${day}: "${places.get(s.placeId)?.name ?? s.placeId}" was already visited on ${addDays(c.startDate, first - 1)}. Visit each place once in the trip: put another of what the traveller enjoys here, or leave the time free`,
+        },
+      ];
+    }),
+  );
 }

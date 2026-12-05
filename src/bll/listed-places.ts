@@ -12,6 +12,7 @@ import {
   type ListedPlace,
   type ListedSource,
 } from "../domain/catalogue/listed-places.ts";
+import { refiledCategory } from "../domain/catalogue/refile.ts";
 
 // Brings a website's list of places into the catalogue: each is matched to the
 // place it is, added when it is new and its address says where, and kept
@@ -77,7 +78,10 @@ export async function importListed(
         match = "added";
         const names = catalogueNames(one);
         // A site that says nothing of the kind lists only places to eat.
-        const category = one.category ?? "restaurant";
+        const category = refiledCategory(
+          names.name,
+          one.category ?? "restaurant",
+        );
         if (write) {
           placeId = await deps.add(one, names, category, verdict.lonLat);
         }

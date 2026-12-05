@@ -5,7 +5,7 @@ import {
   MAX_MUSEUMS_A_DAY,
   misplaced,
   museumHeavy,
-  offInterest,
+  repeated,
 } from "./balance.ts";
 import type { Candidate, Plan, PlanStop } from "./plan.ts";
 
@@ -136,42 +136,29 @@ describe("misplaced", () => {
   });
 });
 
-describe("offInterest", () => {
-  const heritage = {
-    interests: ["heritage" as const],
-    startDate: "2026-09-14",
-    mustSee: [],
+describe("repeated", () => {
+  const church = candidates.get(P.gergeti) as Candidate;
+  const plan: Plan = {
+    days: [
+      { day: 1, theme: "", stayId: null, stops: [visit(church.id)] },
+      { day: 2, theme: "", stayId: null, stops: [visit(church.id)] },
+    ],
   };
 
-  test("a day of museums for a traveller who chose heritage, with churches to spare", () => {
-    const [found] = offInterest(twoMuseums, places, heritage);
-    assert.match(found.message, /only 0 of 2 visits are heritage/);
-    assert.match(found.message, /Gergeti Trinity Church/);
-  });
-
-  test("half the day on what they chose is enough", () => {
-    const mixed = day(visit(P.gergeti), visit(museum(1).id));
-    assert.deepEqual(offInterest(mixed, places, heritage), []);
-  });
-
-  test("nothing chosen, nothing asked", () => {
-    assert.deepEqual(
-      offInterest(twoMuseums, places, { ...heritage, interests: [] }),
-      [],
+  test("a sight visited on a second day", () => {
+    const found = repeated(plan, places, { startDate: "2026-12-12" });
+    assert.equal(found.length, 1);
+    assert.match(
+      found[0].message,
+      /^2026-12-13: ".+" was already visited on 2026-12-12/,
     );
   });
 
-  test("a must-see is wanted, whatever kind of place it is", () => {
-    const asked = {
-      ...heritage,
-      mustSee: [{ id: museum(1).id }, { id: museum(2).id }],
-    };
-    assert.deepEqual(offInterest(twoMuseums, places, asked), []);
-  });
-
-  test("a town with nothing of the kind is never asked for it", () => {
+  test("once is fine", () => {
     assert.deepEqual(
-      offInterest(twoMuseums, places, { ...heritage, interests: ["nature"] }),
+      repeated({ days: plan.days.slice(0, 1) }, places, {
+        startDate: "2026-12-12",
+      }),
       [],
     );
   });

@@ -2,12 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import type { Constraints } from "@/domain/trip/generate/constraints";
 import {
   advice,
   assessAsked,
   reasons,
 } from "@/domain/trip/generate/feasibility";
+import { placeHighlights } from "@/domain/trip/generate/highlights";
 import {
   applyEdit,
   INTAKE_MAX_CHARS,
@@ -27,6 +29,16 @@ import { cx } from "@/ui/cx";
 import { Icon } from "@/ui/icon";
 import { Eyebrow } from "@/ui/text";
 import { ConstraintCards } from "./constraint-cards";
+import { HighlightCards } from "./highlight-cards";
+import {
+  canShuffle,
+  dealt,
+  picksKey,
+  removed,
+  showing,
+  shuffled,
+  withPicks,
+} from "./highlight-model";
 import {
   type Conversation,
   conversation as conversationSchema,
@@ -68,6 +80,30 @@ function keep(conversation: Conversation) {
   }
 }
 
+const cardsReply = z.object({
+  ok: z.literal(true),
+  places: z.array(placeHighlights),
+});
+
+/** The cards for the trip as it stands (POST /api/trips/intake/highlights). */
+async function readCards(constraints: Constraints) {
+  const res = await withGuestSession(() =>
+    apiClient.api.trips.intake.highlights.$post({ json: { constraints } }),
+  );
+  if ((res.status as number) === 429) {
+    throw new Error(
+      "That is a lot of asking in a short while. Give it a minute, or plan it as it is.",
+    );
+  }
+  const body = cardsReply.safeParse(await res.json().catch(() => null));
+  if (!res.ok || !body.success) {
+    throw new Error(
+      "I couldn’t find what to see just now. Plan it anyway, and every stop is still of what you enjoy.",
+    );
+  }
+  return body.data.places;
+}
+
 async function takeTurn(state: IntakeState, messages: IntakeMessage[]) {
   const res = await withGuestSession(() =>
     apiClient.api.trips.intake.$post({ json: { state, messages } }),
@@ -104,6 +140,8 @@ export function TripPlanner({
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cardsLoading, setCardsLoading] = useState(false);
+  const [cardsError, setCardsError] = useState<string | null>(null);
   /** The cards to correct the request by hand, under the sketch. */
   const [details, setDetails] = useState(false);
   const started = useRef(false);
@@ -115,7 +153,11 @@ export function TripPlanner({
       ? applyEdit(s, { start: here.current })
       : s;
 
-  const { messages, state, ready, unsupported } = conversation;
+  const { messages, state, ready, unsupported, choosing } = conversation;
+  /** The route and interests the cards are for: a change reads them again. */
+  const cardsFor = picksKey(state.constraints);
+  const picks =
+    conversation.picks?.for === cardsFor ? conversation.picks : null;
   // Offered only under the message they answer: the planner's last word, with
   // nothing sent since. A question has answers to tap; a choice has cards.
   const latest = messages.at(-1)?.role === "planner";
@@ -142,6 +184,13 @@ export function TripPlanner({
     setConversation(next);
     keep(next);
   };
+  /** From the conversation as it is by then: a reply may land after other changes. */
+  const updateWith = (change: (prev: Conversation) => Conversation) =>
+    setConversation((prev) => {
+      const next = change(prev);
+      keep(next);
+      return next;
+    });
 
   const send = async (raw: string, from: Conversation = conversation) => {
     const said = raw.trim().slice(0, INTAKE_MAX_CHARS);
@@ -164,6 +213,9 @@ export function TripPlanner({
         unsupported: turn.unsupported,
         suggestions: turn.suggestions,
         options: turn.options,
+        // The cards stay down; a changed route or interests deals them again.
+        choosing: from.choosing,
+        picks: from.picks,
       });
     } catch (e) {
       // Unsent: the words go back in the box rather than into a transcript
@@ -243,11 +295,42 @@ export function TripPlanner({
       options: [],
     });
 
+  // The cards, read when the traveller asks to choose, and again whenever the
+  // route or what they enjoy changes while they are down. A card they kept
+  // and is still in the new pool stays; one they turned down stays out.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read per route and interests
+  useEffect(() => {
+    if (!choosing || !placed || !verdict.possible || picks) return;
+    let live = true;
+    setCardsLoading(true);
+    setCardsError(null);
+    readCards(state.constraints)
+      .then((places) => {
+        if (!live) return;
+        updateWith((prev) => ({
+          ...prev,
+          picks: dealt(
+            picksKey(prev.state.constraints),
+            places,
+            prev.state.constraints.mustSee,
+            prev.picks,
+          ),
+        }));
+      })
+      .catch((e) => live && setCardsError((e as Error).message))
+      .finally(() => live && setCardsLoading(false));
+    return () => {
+      live = false;
+    };
+  }, [choosing, cardsFor, placed, verdict.possible]);
+
+  const choose = () => update({ ...conversation, choosing: true });
+
   const build = () =>
     verdict.possible &&
     placed &&
     router.push(
-      `/new/building?c=${encodeConstraints(state.constraints)}&r=${crypto.randomUUID()}`,
+      `/new/building?c=${encodeConstraints(withPicks(state.constraints, picks))}&r=${crypto.randomUUID()}`,
     );
 
   // The suggestions are a list of their own, to the right of the conversation
@@ -363,16 +446,20 @@ export function TripPlanner({
                 </p>
               ) : null}
               <div className="flex flex-wrap items-center gap-2.5">
-                <Button
-                  variant="primary"
-                  size="lg"
-                  className="px-5 font-semibold shadow-agent disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
-                  disabled={waiting || !verdict.possible || !placed}
-                  onClick={build}
-                >
-                  {ready ? "Looks right — plan every day" : "Start planning"}
-                  <Icon name="arrowRight" size={15} strokeWidth={1.8} />
-                </Button>
+                {choosing && placed && verdict.possible ? null : (
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="px-5 font-semibold shadow-agent disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                    disabled={waiting || !verdict.possible || !placed}
+                    onClick={choose}
+                  >
+                    {ready
+                      ? "Looks right — choose what to see"
+                      : "Choose what to see"}
+                    <Icon name="arrowRight" size={15} strokeWidth={1.8} />
+                  </Button>
+                )}
                 <Button
                   size="lg"
                   className="px-4"
@@ -395,11 +482,49 @@ export function TripPlanner({
                   ? "Put the red part right first, or tell me what to change."
                   : !placed
                     ? "Tell me where in Georgia first, or choose it in the details."
-                    : ready
-                      ? "Builds every day, stop by stop, for you to edit. Takes up to a minute."
-                      : "Anything not yet said is assumed. Keep talking, or plan it now."}
+                    : choosing
+                      ? "Change anything here and the cards below follow."
+                      : ready
+                        ? "Next, the places each stop is known for, to keep or shuffle."
+                        : "Anything not yet said is assumed. Keep talking, or choose what to see now."}
               </span>
             </TripSketchCard>
+            {choosing && placed && verdict.possible ? (
+              <HighlightCards
+                places={picks?.places ?? null}
+                showing={(place) => (picks ? showing(picks, place) : [])}
+                canShuffle={(place, id) =>
+                  picks ? canShuffle(picks, place, id) : false
+                }
+                loading={cardsLoading}
+                error={cardsError}
+                onShuffle={(place, id) =>
+                  picks &&
+                  update({ ...conversation, picks: shuffled(picks, place, id) })
+                }
+                onRemove={(place, id) =>
+                  picks &&
+                  update({ ...conversation, picks: removed(picks, place, id) })
+                }
+              >
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    className="px-5 font-semibold shadow-agent disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                    disabled={waiting || (cardsLoading && !picks)}
+                    onClick={build}
+                  >
+                    Plan every day
+                    <Icon name="arrowRight" size={15} strokeWidth={1.8} />
+                  </Button>
+                  <span className="text-mini text-ink-muted">
+                    Builds every day around these, stop by stop, for you to
+                    edit. Takes up to a minute.
+                  </span>
+                </div>
+              </HighlightCards>
+            ) : null}
             {details || !verdict.possible ? (
               <ConstraintCards
                 constraints={state.constraints}

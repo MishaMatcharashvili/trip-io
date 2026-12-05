@@ -231,7 +231,13 @@ export async function candidatesInArea(
    * the rest get, so a town's cafés cannot crowd its churches out.
    */
   liked: readonly string[] = [],
+  /**
+   * The only categories a plan for this traveller may use (interests.ts), or
+   * null for any: a museum nobody chose is not worth a place in the share.
+   */
+  allowed: readonly string[] | null = null,
 ): Promise<Candidate[]> {
+  const only = allowed ? sql`AND p.category IN (${list(allowed)})` : sql``;
   const turn = liked.length
     ? sql`rank::float / CASE WHEN category IN (${list(liked)}) THEN ${LIKED_SHARE} ELSE 1 END`
     : sql`rank`;
@@ -247,6 +253,7 @@ export async function candidatesInArea(
       FROM place p
       WHERE p.tier IN ('curated', 'verified')
         AND p.category NOT IN (${list(categoryGroups.services)})
+        ${only}
         AND ${areaPredicate(match)}
     ) ranked
     ORDER BY tier = 'curated' DESC, ${turn}, name
@@ -689,6 +696,59 @@ export async function countInArea(
     curated: (r.curated as number) ?? 0,
     verified: (r.verified as number) ?? 0,
   };
+}
+
+/** A sight a card on /new may show, with how many of the guides know it. */
+export type HighlightRow = {
+  id: string;
+  name: string;
+  category: string;
+  curated: boolean;
+  /** Guide sites that list it. */
+  listedBy: number;
+  /** Guide tours that stop there. */
+  tours: number;
+};
+
+/**
+ * The sights of these categories in an area that a plan may use, the ones
+ * the guides know best first: for the cards on /new, which rank them again
+ * with the review sites' ratings (src/bll/highlights.ts).
+ */
+export async function highlightSights(
+  match: AreaMatch,
+  categories: readonly string[],
+  limit: number,
+): Promise<HighlightRow[]> {
+  if (!categories.length) return [];
+  const rows = await db.execute(sql`
+    SELECT p.id, p.name, p.category, p.tier,
+           (SELECT count(DISTINCT l.source) FROM listed_place l
+             WHERE l.place_id = p.id
+               AND l.match NOT IN ('unsure', 'unplaced')) AS listed_by,
+           (SELECT count(DISTINCT s.source || ':' || s.tour_id)
+              FROM priority_tour_stop s
+              JOIN listed_place l
+                ON l.source = s.source AND l.source_id = s.page_id
+             WHERE l.place_id = p.id
+               AND l.match NOT IN ('unsure', 'unplaced')
+               AND s.role <> 'mentioned') AS tours
+    FROM place p
+    WHERE p.tier IN ('curated', 'verified')
+      AND p.category IN (${list(categories)})
+      AND ${areaPredicate(match)}
+    ORDER BY p.tier = 'curated' DESC, 6 DESC, 5 DESC,
+             (p.attrs->>'confidence')::float DESC NULLS LAST, p.name
+    LIMIT ${limit}
+  `);
+  return rows.rows.map((r) => ({
+    id: r.id as string,
+    name: r.name as string,
+    category: r.category as string,
+    curated: r.tier === "curated",
+    listedBy: Number(r.listed_by),
+    tours: Number(r.tours),
+  }));
 }
 
 /**

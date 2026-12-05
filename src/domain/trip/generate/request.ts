@@ -438,6 +438,7 @@ export function understand(text: string, today: string): Understood {
     freeNights: 0,
     home: null,
     mustSee: [],
+    avoid: [],
     notes: "",
   };
   return { constraints, said, refused: unreachable(text) };

@@ -115,6 +115,12 @@ async function listed(
 export async function ratedInArea(
   d: Destination,
   deps: RatingDeps,
+  /**
+   * The only categories the trip may use (interests.ts), or null for any:
+   * the best-rated museum in town is no candidate for a traveller who chose
+   * heritage.
+   */
+  allowed: readonly string[] | null = null,
 ): Promise<Candidate[]> {
   const found = await Promise.all(
     ratedKinds.map(async (kind) => {
@@ -133,7 +139,9 @@ export async function ratedInArea(
         .near({
           near: pins,
           radiusM: matchRadiusM[kind],
-          categories: ratedGroups[kind].flatMap((g) => categoryGroups[g]),
+          categories: ratedGroups[kind]
+            .flatMap((g) => categoryGroups[g] as readonly string[])
+            .filter((c) => !allowed || allowed.includes(c)),
           area: d.match,
         })
         .catch(() => []);

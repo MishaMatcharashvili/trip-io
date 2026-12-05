@@ -6,7 +6,7 @@ import {
   type Constraints,
   DAY_ENDS_RANGE,
   type Interest,
-  MAX_MUST_SEE,
+  MAX_NAMED_SIGHTS,
   type MustSee,
   pinSight,
   routeOf,
@@ -174,7 +174,7 @@ function PlacesEditor({
           </button>
         </span>
       ))}
-      {places.length < MAX_PLACES || sights.length < MAX_MUST_SEE ? (
+      {places.length < MAX_PLACES || sights.length < MAX_NAMED_SIGHTS ? (
         <PlaceSearch
           label="Add a place or a sight"
           placeholder="Add a town or a sight…"
