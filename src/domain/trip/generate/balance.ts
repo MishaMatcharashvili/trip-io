@@ -107,8 +107,8 @@ export function misplaced(
 /**
  * Sights visited on more than one day. A place with few sights of what the
  * traveller enjoys tempts a model to send them back to the same synagogue the
- * next afternoon; once is a visit, twice is a gap filled. Feedback, like the
- * rest: a must-see seen twice is still seen.
+ * next afternoon; once is a visit, twice is a gap filled. Unlike the rest,
+ * a problem and not feedback (pipeline.ts): free time is better than that.
  */
 export function repeated(
   plan: Plan,

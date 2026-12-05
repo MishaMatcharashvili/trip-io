@@ -413,7 +413,6 @@ export async function generate(
         ...idleGaps(doc, c.dayEnds).filter((g) => spareFor(plan, g.day)),
         ...museumHeavy(plan, places, c),
         ...misplaced(plan, places, c),
-        ...repeated(plan, places, c),
       ].map((g) => g.message),
       problems: [
         ...problems.map((p) => `${p.day}: ${p.message}`),
@@ -421,6 +420,9 @@ export async function generate(
         ...empty,
         ...routeProblems(plan, c.places, places),
         ...offInterestVisits(plan, places, c, required),
+        // The same church two afternoons running is worse than an afternoon
+        // free: a plan that does it is rejected, not merely asked again.
+        ...repeated(plan, places, c).map((g) => g.message),
         ...mustSeeProblems(
           plan,
           sights.filter((s) => !excused.has(s.id)),

@@ -633,6 +633,8 @@ describe("the drive to Kutaisi", () => {
     at(3, "lodging", [42.7, 42.27]),
     at(4, "heritage", [42.704, 42.27]),
     at(5, "food", [42.702, 42.27]),
+    // A second sight, for a second day.
+    at(6, "heritage", [42.706, 42.27]),
   ];
   // Gori's Wissol, two hours out of Tbilisi.
   const wissol: Candidate = {
@@ -708,7 +710,7 @@ describe("the drive to Kutaisi", () => {
           theme: "Kutaisi",
           stayRef: r(3),
           stops: [
-            { ref: r(4), slot: "morning", kind: "visit", durationMin: 60 },
+            { ref: r(6), slot: "morning", kind: "visit", durationMin: 60 },
             { ref: r(5), slot: "midday", kind: "meal", durationMin: 60 },
           ],
         },
@@ -1175,5 +1177,24 @@ describe("what the traveller enjoys", () => {
     const names = offered?.candidates.map((c) => c.name) ?? [];
     assert.ok(!names.includes("Gergeti Trinity Church"));
     assert.ok(names.includes("Friendship Monument viewpoint"));
+  });
+
+  test("a retry that fills a gap by going back to a church loses to the gaps", async () => {
+    // Day 2 goes back to the monument day 1 saw: valid by every other rule.
+    const again = goodPlan();
+    again.days[1].stops.unshift({
+      ref: ref(P.friendship),
+      slot: "morning",
+      kind: "visit",
+      durationMin: 90,
+    });
+    const { compose } = scripted(goodPlan(), again);
+    const result = await generate(constraints, deps(compose));
+    assert.ok(result.ok);
+    assert.equal(result.source, "model");
+    assert.match(
+      result.attempts[1]?.problems.join("\n") ?? "",
+      /"Friendship Monument viewpoint" was already visited on/,
+    );
   });
 });
