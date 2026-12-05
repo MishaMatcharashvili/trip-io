@@ -3,11 +3,12 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import { askAboutTrip } from "@/bll/ask.ts";
 import { briefingPage } from "@/bll/briefing.ts";
+import { highlightsFor } from "@/bll/highlights.ts";
 import { findHome } from "@/bll/home.ts";
 import { planningTurn } from "@/bll/intake.ts";
 import { alertsPage } from "@/bll/interventions.ts";
 import { GOOGLE_CONTENT_TTL_S } from "@/bll/place-enrichment.ts";
-import { type RatingDeps, ratingDefaults } from "@/bll/ratings.ts";
+import { type RatingDeps, ratedInArea, ratingDefaults } from "@/bll/ratings.ts";
 import { searchSights, sightNamed, takeSight } from "@/bll/sight-search.ts";
 import { suggestForStop } from "@/bll/suggestions.ts";
 import { submitSurvey } from "@/bll/survey.ts";
@@ -298,6 +299,24 @@ export const trips = new Hono<SessionEnv>()
             ? 503
             : 422;
       return c.json({ ok: false as const, reason: picked.reason }, status);
+    },
+  )
+
+  // The cards on /new (src/bll/highlights.ts): for each place on the route,
+  // the sights of what the traveller enjoys, best known first, to keep or
+  // shuffle before the build. Builds nothing.
+  .post(
+    "/intake/highlights",
+    zValidator("json", z.object({ constraints })),
+    async (c) => {
+      const found = await highlightsFor(
+        c.get("userId"),
+        c.req.valid("json").constraints,
+        { rated: (d, categories) => ratedInArea(d, ratings, categories) },
+      );
+      return found.ok
+        ? c.json(found)
+        : c.json({ ok: false as const, reason: found.reason }, 429);
     },
   )
 
