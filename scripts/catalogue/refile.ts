@@ -1,12 +1,15 @@
 import { parseArgs } from "node:util";
 import { neon } from "@neondatabase/serverless";
-import { refiledCategory } from "../../src/domain/catalogue/refile.ts";
+import {
+  REFILED_FROM,
+  refiledCategory,
+} from "../../src/domain/catalogue/refile.ts";
 
-// Files the catalogue's museums that are heritage under what their names say
-// they are (src/domain/catalogue/refile.ts): Gonio Fortress as a fort, the
-// Dadiani Palaces as a historic site. New places are filed so as they load;
-// this is for the ones already there. A curated place keeps its curator's
-// category. Idempotent.
+// Files the catalogue's places under what their names say they are
+// (src/domain/catalogue/refile.ts): Gonio Fortress as a fort, the Dadiani
+// Palaces as a historic site, a flat in Batumi as lodging, not heritage. New
+// places are filed so as they load; this is for the ones already there. A
+// curated place keeps its curator's category. Idempotent.
 //
 //   pnpm catalogue:refile           dry run: lists what would change
 //   pnpm catalogue:refile --write   and changes it
@@ -20,12 +23,13 @@ if (!process.env.DATABASE_URL) {
 }
 const sql = neon(process.env.DATABASE_URL);
 
-const museums = (await sql.query(
+const filed = (await sql.query(
   `SELECT id, name, category FROM place
-   WHERE category = 'museum' AND tier <> 'curated'`,
+   WHERE category = ANY($1) AND tier <> 'curated'`,
+  [REFILED_FROM],
 )) as { id: string; name: string; category: string }[];
 
-const changes = museums.flatMap((p) => {
+const changes = filed.flatMap((p) => {
   const category = refiledCategory(p.name, p.category);
   return category === p.category ? [] : [{ id: p.id, name: p.name, category }];
 });
@@ -41,5 +45,5 @@ if (args.write && changes.length) {
   );
 }
 console.log(
-  `${changes.length} of ${museums.length} museums ${args.write ? "refiled" : "would be refiled (dry run; --write to change)"}`,
+  `${changes.length} of ${filed.length} museums and historic sites ${args.write ? "refiled" : "would be refiled (dry run; --write to change)"}`,
 );
