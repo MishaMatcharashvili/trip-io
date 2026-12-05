@@ -103,3 +103,35 @@ export function misplaced(
     });
   });
 }
+
+/**
+ * Sights visited on more than one day. A place with few sights of what the
+ * traveller enjoys tempts a model to send them back to the same synagogue the
+ * next afternoon; once is a visit, twice is a gap filled. Feedback, like the
+ * rest: a must-see seen twice is still seen.
+ */
+export function repeated(
+  plan: Plan,
+  places: ReadonlyMap<string, Candidate>,
+  c: { startDate: string },
+): Imbalance[] {
+  const firstDay = new Map<string, number>();
+  return plan.days.flatMap((d) =>
+    d.stops.flatMap((s) => {
+      if (s.kind !== "visit") return [];
+      const first = firstDay.get(s.placeId);
+      if (first === undefined) {
+        firstDay.set(s.placeId, d.day);
+        return [];
+      }
+      if (first === d.day) return [];
+      const day = addDays(c.startDate, d.day - 1);
+      return [
+        {
+          day,
+          message: `${day}: "${places.get(s.placeId)?.name ?? s.placeId}" was already visited on ${addDays(c.startDate, first - 1)}. Visit each place once in the trip: put another of what the traveller enjoys here, or leave the time free`,
+        },
+      ];
+    }),
+  );
+}

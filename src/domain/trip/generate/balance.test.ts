@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { candidates, P } from "../test-fixtures.ts";
-import { MAX_MUSEUMS_A_DAY, misplaced, museumHeavy } from "./balance.ts";
+import {
+  MAX_MUSEUMS_A_DAY,
+  misplaced,
+  museumHeavy,
+  repeated,
+} from "./balance.ts";
 import type { Candidate, Plan, PlanStop } from "./plan.ts";
 
 const museum = (n: number): Candidate => ({
@@ -126,6 +131,34 @@ describe("misplaced", () => {
     );
     assert.deepEqual(
       misplaced(day({ ...visit(stage.id), slot: "evening" }), pool, culture),
+      [],
+    );
+  });
+});
+
+describe("repeated", () => {
+  const church = candidates.get(P.gergeti) as Candidate;
+  const plan: Plan = {
+    days: [
+      { day: 1, theme: "", stayId: null, stops: [visit(church.id)] },
+      { day: 2, theme: "", stayId: null, stops: [visit(church.id)] },
+    ],
+  };
+
+  test("a sight visited on a second day", () => {
+    const found = repeated(plan, places, { startDate: "2026-12-12" });
+    assert.equal(found.length, 1);
+    assert.match(
+      found[0].message,
+      /^2026-12-13: ".+" was already visited on 2026-12-12/,
+    );
+  });
+
+  test("once is fine", () => {
+    assert.deepEqual(
+      repeated({ days: plan.days.slice(0, 1) }, places, {
+        startDate: "2026-12-12",
+      }),
       [],
     );
   });

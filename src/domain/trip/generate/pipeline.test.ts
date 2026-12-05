@@ -47,7 +47,17 @@ const constraints: Constraints = {
 
 // The model only ever sees curated places; the fixtures' verified and raw
 // places are for validator tests.
-const curated = [...candidates.values()].filter((c) => c.tier === "curated");
+// A second viewpoint beside the monument, for a second day's morning: a plan
+// visits each place once. Sorts after every fixture, so their refs stay.
+const LOOKOUT = "e0000000-0000-4000-8000-000000000001";
+const curated = [
+  ...[...candidates.values()].filter((c) => c.tier === "curated"),
+  {
+    ...(candidates.get(P.friendship) as Candidate),
+    id: LOOKOUT,
+    name: "Kazbegi lookout",
+  },
+];
 const { toRef } = candidateRefs(curated);
 const ref = (placeId: string) => toRef.get(placeId) ?? "p999";
 
@@ -106,7 +116,7 @@ const goodPlan = (): RefPlan => ({
 const fullPlan = (morningMin = 90): RefPlan => {
   const plan = goodPlan();
   plan.days[1].stops.unshift({
-    ref: ref(P.friendship),
+    ref: ref(LOOKOUT),
     slot: "morning",
     kind: "visit",
     durationMin: morningMin,
