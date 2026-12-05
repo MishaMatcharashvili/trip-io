@@ -221,8 +221,15 @@ npm run catalogue:corridors OSRM → src/domain/catalogue/corridors.geo.json (ch
 npm run catalogue:load      regions, corridors, places → Postgres (idempotent upsert)
 npm run catalogue:tripadvisor  Tripadvisor destination lists (Apify) → tripadvisor_listing
 pnpm catalogue:listed       other websites' places (docs/listed-places.md) → listed_place
+pnpm catalogue:refile       re-file what the source misfiles (refile.ts), places already loaded
 /curate                     hand-verification queue → `curated` tier + opening_hours
 ```
+
+Overture files some places under the wrong kind, and the interests make that matter: Gonio Fortress
+and the Dadiani Palaces are `museum`, a hundred flats and apart-hotels are `historic_site`.
+`refiledCategory` (`src/domain/catalogue/refile.ts`) files them by what their names say, as
+`catalogue:load` and the listed-places import add them; `catalogue:refile` does it for rows already
+loaded. Curated rows keep the curator's category.
 
 The Overture release is pinned (`scripts/catalogue/extract.ts`). Reloads never demote `curated`
 rows or overwrite the curator's name/category/position; non-curated rows missing from a newer release
@@ -357,6 +364,16 @@ no list.
   *Enforced:* `allowedTiers` in `src/domain/trip/validate.ts`, run over every affected day on every
   write; candidate retrieval filters to `curated` again in `src/dal/places.ts`. *Tested:*
   `src/domain/trip/validate.test.ts`.
+- **What the traveller enjoys decides every visit.** A plan never visits a kind of place outside
+  the interests chosen on `/new` (a museum for someone who chose heritage), however well rated; only
+  a sight they named, or kept on the cards, goes beyond them. Meals and beds are not interests. A
+  place turned down on the cards (`constraints.avoid`) is never planned. A place with nothing of
+  what they enjoy gets lighter days, not other things. *Enforced:* candidates are filtered by
+  `withinInterests` before the model or the fallback sees them, and `offInterestVisits` rejects a
+  plan (a cached one included) that visits one anyway, both in
+  `src/domain/trip/generate/interests.ts` and run by `generate`; the catalogue queries ask only for
+  `plannableCategories`. *Tested:* `interests.test.ts`, `pipeline.test.ts`; `pnpm planner:eval
+  tbilisi-heritage-only`.
 - **Always show evidence and source.** A verdict with empty `evidence`, evidence missing a timestamp,
   or evidence that does not name the event's source is rejected before it can be routed.
   *Enforced:* `checkVerdict` in `src/domain/watch/judge.ts`. *Tested:* `judge.test.ts`.

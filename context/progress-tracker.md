@@ -145,6 +145,18 @@ From `docs/implementation-plan.md` §13:
 
 ## Log
 
+- **2026-12-05** — Interests are rules, and `/new` has a step to choose what to see. Choosing
+  heritage still put a museum on nearly every day: a museum a day was allowed to anyone, the
+  best-rated attractions joined the candidates whatever was chosen, and Overture files Gonio
+  Fortress as a museum and a hundred flats as historic sites. Now only what the traveller enjoys is
+  ever a candidate (`interests.ts`), a plan that visits anything else is rejected, and so is one that
+  visits a place on two days. `catalogue:refile` re-filed 97 places. Before the build, "Choose what
+  to see" puts down cards: for each place on the route the sights of those interests travellers know
+  it for, ranked by the review sites, the guide sites and their tours (`popularity.ts`), two a day.
+  Kept cards are must-sees, shuffled or removed ones go to `constraints.avoid`.
+  `planner:eval tbilisi-heritage-only` passes 4/4. `kazbegi-hiking` still has gaps over 90 minutes
+  in November, as it did before this change. Cards carry no photos yet: the photo route needs a
+  signed-in session and allows 30 a minute.
 - **2026-10-05** — Phase 9 built. `/ops` (operators only, `CURATOR_EMAILS`) shows the six kill-criteria
   rows each with its sample size, a 90% Wilson interval and a band that is `not enough data` below a
   floor rather than `stop`; the pipeline's funnel, route-reason and rejection mix; model spend; the
