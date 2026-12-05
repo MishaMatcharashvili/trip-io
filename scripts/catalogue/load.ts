@@ -3,6 +3,7 @@ import { parseArgs } from "node:util";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { neon } from "@neondatabase/serverless";
 import { corridors } from "../../src/domain/catalogue/corridors.ts";
+import { refiledCategory } from "../../src/domain/catalogue/refile.ts";
 
 // Loads a `catalogue:extract` output into Postgres: regions, the 12 corridors,
 // then gated places. Idempotent; rerun after every extract.
@@ -122,7 +123,11 @@ if (wants("corridors")) {
 }
 
 if (wants("places")) {
-  const places = await readParquet("places.parquet");
+  // Heritage the source files as a museum is filed as what its name says.
+  const places = (await readParquet("places.parquet")).map((p) => ({
+    ...p,
+    category: refiledCategory(String(p.name), String(p.category)),
+  }));
   await inBatches(places, PLACE_BATCH, (batch) =>
     sql.query(
       `INSERT INTO place (name, name_ka, category, geom, tier, source, source_id, attrs)
