@@ -231,7 +231,13 @@ export async function candidatesInArea(
    * the rest get, so a town's cafés cannot crowd its churches out.
    */
   liked: readonly string[] = [],
+  /**
+   * The only categories a plan for this traveller may use (interests.ts), or
+   * null for any: a museum nobody chose is not worth a place in the share.
+   */
+  allowed: readonly string[] | null = null,
 ): Promise<Candidate[]> {
+  const only = allowed ? sql`AND p.category IN (${list(allowed)})` : sql``;
   const turn = liked.length
     ? sql`rank::float / CASE WHEN category IN (${list(liked)}) THEN ${LIKED_SHARE} ELSE 1 END`
     : sql`rank`;
@@ -247,6 +253,7 @@ export async function candidatesInArea(
       FROM place p
       WHERE p.tier IN ('curated', 'verified')
         AND p.category NOT IN (${list(categoryGroups.services)})
+        ${only}
         AND ${areaPredicate(match)}
     ) ranked
     ORDER BY tier = 'curated' DESC, ${turn}, name
