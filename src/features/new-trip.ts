@@ -7,6 +7,7 @@ import {
   intakeState,
   OPTIONS_MAX,
 } from "@/domain/trip/generate/intake";
+import { picks } from "./highlight-model";
 
 // What the landing page, /new and /new/building share in the browser.
 
@@ -44,6 +45,10 @@ export const conversation = z.object({
   suggestions: z.array(z.string().max(40)).max(4).optional(),
   /** The ways the trip could go that the planner's latest message offers. */
   options: z.array(intakeOption).max(OPTIONS_MAX).optional(),
+  /** The traveller asked to choose what to see: the cards are down. */
+  choosing: z.boolean().optional(),
+  /** The cards, as they were left. */
+  picks: picks.optional(),
 });
 export type Conversation = z.infer<typeof conversation>;
 
