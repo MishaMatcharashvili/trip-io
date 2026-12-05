@@ -34,6 +34,7 @@ import {
 } from "../domain/trip/generate/constraints.ts";
 import { assess, reasons } from "../domain/trip/generate/feasibility.ts";
 import { sightCategories } from "../domain/trip/generate/intake.ts";
+import { plannableCategories } from "../domain/trip/generate/interests.ts";
 import {
   type Attempt,
   type Composer,
@@ -76,6 +77,8 @@ export async function loadCandidates(
   interests: readonly Interest[] = [],
 ): Promise<Candidate[]> {
   const liked = interests.flatMap((i) => sightCategories[i]);
+  // Only what a plan for these interests may use: what they enjoy, meals and beds.
+  const allowed = plannableCategories(interests);
   // A round trip names its start twice; it is still one place to retrieve.
   const wanted = [...new Set(places)].flatMap(
     (slug) => destination(slug) ?? [],
@@ -89,8 +92,8 @@ export async function loadCandidates(
   const [perAreaResults, asked] = await Promise.all([
     Promise.all(
       wanted.flatMap((d) => [
-        ratings ? ratedInArea(d, ratings) : [],
-        candidatesInArea(d, perArea, liked),
+        ratings ? ratedInArea(d, ratings, allowed) : [],
+        candidatesInArea(d, perArea, liked, allowed),
       ]),
     ),
     candidatesByIds(mustSee.map((s) => s.id)),
