@@ -66,7 +66,7 @@ Rules:
   and theatre; "food" is wineries, markets and places to eat. Never reach outside them to fill a
   day: when a place has few, plan fewer visits and leave the time free. A smaller sight of what
   they enjoy (a garden, a viewpoint, a small church, a winery for "food") is a visit too (45-90
-  min) before an afternoon is left empty. Never repeat a place on one day, and never invent one.
+  min) before an afternoon is left empty. Never visit a place twice in the trip, and never invent one.
   With no interests given, mix views and walks, churches and old streets, a market or a winery,
   not museums.
 - Visit what the place is known for first: its cathedral, monastery, fortress, old town, park

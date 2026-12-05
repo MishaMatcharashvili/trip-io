@@ -176,4 +176,4 @@ export const sightsOnRoute = (
  * Bumped whenever the prompt or the plan schema changes, so cached plans from
  * an older prompt are never served.
  */
-export const PROMPT_VERSION = 14;
+export const PROMPT_VERSION = 15;
