@@ -52,3 +52,32 @@ test("only museums are refiled", () => {
     "art_gallery",
   );
 });
+
+test("a flat or a hotel the source calls a historic site is lodging", () => {
+  for (const [name, category] of [
+    [
+      "Apartments In Old Tbilisi-Апартаменты В Тбилиси-Apartamentebi Tbilisshi",
+      "private_lodging",
+    ],
+    ["Aparthotel and Wine Cellar 1897", "hotel"],
+    ["Apart-Hotel David", "hotel"],
+    ['Guest House "Skhalta"', "private_lodging"],
+    ["Orbi City Hotel", "hotel"],
+    ["Sastumro-Apartamenti Crystal Loft 203", "hotel"],
+    ["Lisi Room Studio", "private_lodging"],
+    ["Apartament Batumi", "private_lodging"],
+  ]) {
+    assert.equal(refiledCategory(name, "historic_site"), category, name);
+  }
+});
+
+test("a historic site with a palace's name stays one", () => {
+  for (const name of [
+    "Dadiani residence",
+    "Saguramo Stone Villas  Saguramos Kvis Vilebi",
+    "Narikala",
+    "Old Tbilisi Bathhouses",
+  ]) {
+    assert.equal(refiledCategory(name, "historic_site"), "historic_site", name);
+  }
+});
